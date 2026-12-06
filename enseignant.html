@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -31,6 +32,7 @@
     .chart svg { width: 100%; height: auto; display: block; }
     .empty { color: #596579; padding: 12px 0; }
     .profile-intro { background: #edf3fa; border-radius: 10px; padding: 12px; margin: 10px 0; }
+
     .delete-relay {
       width: auto;
       padding: 8px 12px;
@@ -42,6 +44,19 @@
       opacity: 0.6;
       cursor: wait;
     }
+
+    .delete-plot {
+      width: auto;
+      padding: 8px 12px;
+      margin: 4px 0 4px 8px;
+      background: #dc2626;
+      font-size: 13px;
+    }
+    .delete-plot:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
     @media (max-width: 550px) {
       .stats { grid-template-columns: 1fr; }
       .times { grid-template-columns: 1fr; }
@@ -52,6 +67,7 @@
 <main>
   <h1>🏃 Course de relais</h1>
   <h2>Espace enseignant</h2>
+
   <section id="login">
     <h2>Connexion enseignant</h2>
     <input id="email" type="email" placeholder="Adresse e-mail">
@@ -59,11 +75,13 @@
     <button id="loginButton">Se connecter</button>
     <p class="small">Utilise ton compte enseignant Supabase.</p>
   </section>
+
   <div id="dashboard" class="hidden">
     <section>
       <p id="teacherEmail"></p>
       <button class="secondary" id="logoutButton">Se déconnecter</button>
     </section>
+
     <section>
       <h2>Mes classes</h2>
       <select id="classSelect">
@@ -76,6 +94,7 @@
       <input id="newClassCode" placeholder="Code d'accès élèves">
       <button id="createClassButton">Créer la classe</button>
     </section>
+
     <section id="classArea" class="hidden">
       <h2>Ajouter un élève</h2>
       <input id="studentName" placeholder="Prénom de l'élève">
@@ -85,6 +104,7 @@
       <div id="students"></div>
       <button id="saveAllButton">Enregistrer les temps modifiés</button>
     </section>
+
     <section id="individualArea" class="hidden">
       <h2>👤 Suivi individuel des élèves</h2>
       <p class="small">Choisis un élève pour consulter ses temps et tous les relais auxquels il a participé.</p>
@@ -98,6 +118,7 @@
       <h3>Historique des relais de cet élève</h3>
       <div id="individualHistory"></div>
     </section>
+
     <section id="resultsArea" class="hidden">
       <h2>📊 Bilan de la classe</h2>
       <div id="classStats" class="stats"></div>
@@ -115,35 +136,44 @@
       <div id="results"></div>
     </section>
   </div>
+
   <p id="message" role="status"></p>
 </main>
+
 <script>
 const SUPABASE_URL = "https://vgrcdpakureoklaoruki.supabase.co";
 const SUPABASE_KEY = "sb_publishable_N1Hxi_IgXkjqRV0hsRjvQw_z2jrElgi";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 let currentUser = null;
 let currentClass = null;
 let students = [];
 let currentPairs = [];
 let currentRelays = [];
+
 const $ = id => document.getElementById(id);
 const message = text => $("message").textContent = text;
+
 function safe(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   })[c]);
 }
+
 function seconds(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n.toFixed(2) + " s" : "—";
 }
+
 function absoluteGap(value) {
   return Math.abs(Number(value));
 }
+
 function signedGap(value) {
   const n = Number(value);
   return (n > 0 ? "+" : "") + n.toFixed(2) + " s";
 }
+
 async function checkSession() {
   const { data } = await db.auth.getSession();
   const user = data.session?.user;
@@ -152,31 +182,37 @@ async function checkSession() {
     await showDashboard();
   }
 }
+
 async function showDashboard() {
   $("login").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
   $("teacherEmail").textContent = "Connecté : " + currentUser.email;
   await loadClasses();
 }
+
 $("loginButton").onclick = async () => {
   message("Connexion en cours…");
   const { data, error } = await db.auth.signInWithPassword({
     email: $("email").value.trim(),
     password: $("password").value
   });
+
   if (error) {
     message("Connexion impossible : " + error.message);
     return;
   }
+
   if (!data.user?.email || data.user.is_anonymous) {
     await db.auth.signOut();
     message("Un compte enseignant avec e-mail est nécessaire.");
     return;
   }
+
   currentUser = data.user;
   message("");
   await showDashboard();
 };
+
 $("logoutButton").onclick = async () => {
   await db.auth.signOut();
   currentUser = null;
@@ -185,29 +221,35 @@ $("logoutButton").onclick = async () => {
   $("login").classList.remove("hidden");
   message("Déconnexion effectuée.");
 };
+
 async function loadClasses() {
   const { data, error } = await db
     .from("classes")
     .select("id, nom, code, niveau, annee_scolaire")
     .eq("enseignant_id", currentUser.id)
     .order("nom");
+
   if (error) {
     message("Erreur lors du chargement des classes : " + error.message);
     return;
   }
+
   $("classSelect").innerHTML =
     '<option value="">Choisir une classe</option>' +
     data.map(c =>
       `<option value="${c.id}">${safe(c.nom)} — ${safe(c.annee_scolaire || "")}</option>`
     ).join("");
 }
+
 $("createClassButton").onclick = async () => {
   const nom = $("newClassName").value.trim();
   const code = $("newClassCode").value.trim();
+
   if (!nom || !code) {
     message("Indique au minimum le nom et le code de la classe.");
     return;
   }
+
   const { error } = await db.from("classes").insert({
     nom,
     code,
@@ -215,20 +257,24 @@ $("createClassButton").onclick = async () => {
     annee_scolaire: $("newClassYear").value.trim() || null,
     enseignant_id: currentUser.id
   });
+
   if (error) {
     message("Création impossible : " + error.message);
     return;
   }
+
   $("newClassName").value = "";
   $("newClassCode").value = "";
   message("Classe créée.");
   await loadClasses();
 };
+
 $("classSelect").onchange = async () => {
   currentClass = $("classSelect").value || null;
   $("classArea").classList.toggle("hidden", !currentClass);
   $("individualArea").classList.toggle("hidden", !currentClass);
   $("resultsArea").classList.toggle("hidden", !currentClass);
+
   if (currentClass) {
     await loadStudents();
     await loadResults();
@@ -239,19 +285,23 @@ $("classSelect").onchange = async () => {
     currentRelays = [];
   }
 };
+
 async function loadStudents() {
   const { data, error } = await db
     .from("eleves")
     .select("id, prenom, temps_arrete, temps_lance")
     .eq("classe_id", currentClass)
     .order("prenom");
+
   if (error) {
     message("Erreur élèves : " + error.message);
     return;
   }
+
   students = data || [];
   renderStudents();
 }
+
 function renderStudents() {
   $("students").innerHTML = students.map((s, i) => `
     <div class="student">
@@ -271,69 +321,86 @@ function renderStudents() {
     </div>
   `).join("") || "<p>Aucun élève dans cette classe.</p>";
 }
+
 $("addStudentButton").onclick = async () => {
   const prenom = $("studentName").value.trim();
+
   if (!prenom || !currentClass) {
     message("Indique le prénom de l'élève.");
     return;
   }
+
   const { error } = await db.from("eleves").insert({
     classe_id: currentClass,
     prenom
   });
+
   if (error) {
     message("Ajout impossible : " + error.message);
     return;
   }
+
   $("studentName").value = "";
   message("Élève ajouté.");
   await loadStudents();
   renderIndividualChoices();
 };
+
 $("saveAllButton").onclick = async () => {
   const inputs = $("students").querySelectorAll("input[data-index]");
+
   for (const input of inputs) {
     const student = students[Number(input.dataset.index)];
     const field = input.dataset.field;
     const raw = input.value.trim();
     const value = raw === "" ? null : Number(raw);
+
     if (value !== null && (!Number.isFinite(value) || value <= 0)) {
       message("Un temps doit être un nombre positif.");
       return;
     }
+
     const { error } = await db.from("eleves")
       .update({ [field]: value })
       .eq("id", student.id)
       .eq("classe_id", currentClass);
+
     if (error) {
       message("Erreur d'enregistrement : " + error.message);
       return;
     }
   }
+
   message("Temps enregistrés.");
   await loadStudents();
   renderIndividualChoices();
 };
+
 async function loadResults() {
   const { data: pairs, error: pairError } = await db
     .from("binomes")
     .select("id, donneur_id, receveur_id, plot_passage")
     .eq("classe_id", currentClass);
+
   if (pairError) {
     message("Erreur binômes : " + pairError.message);
     return;
   }
+
   const { data: relays, error: relayError } = await db
     .from("relais")
     .select("id, binome_id, temps_cible, temps_realise, ecart, created_at")
     .eq("classe_id", currentClass)
     .order("created_at", { ascending: true });
+
   if (relayError) {
     message("Erreur résultats : " + relayError.message);
     return;
   }
+
   currentPairs = pairs || [];
   currentRelays = relays || [];
+
   renderPlots();
   renderStatistics();
   renderRanking();
@@ -341,23 +408,70 @@ async function loadResults() {
   renderHistory();
   renderIndividualChoices();
 }
+
 function getPairNames() {
   const names = Object.fromEntries(students.map(s => [s.id, s.prenom]));
+
   return Object.fromEntries(currentPairs.map(p => [
     p.id,
     (names[p.donneur_id] || "Élève") + " → " +
     (names[p.receveur_id] || "Élève")
   ]));
 }
+
+/* AFFICHAGE DES PLOTS AVEC BOUTON SUPPRIMER */
 function renderPlots() {
   const names = getPairNames();
+
   $("plots").innerHTML = currentPairs.map(p => `
-    <p><strong>${safe(names[p.id] || "Binôme")}</strong> :
-    ${safe(p.plot_passage || "Aucun plot enregistré")}</p>
-  `).join("") || '<p class="empty">Aucun plot enregistré.</p>';
+    <p>
+      <strong>${safe(names[p.id] || "Binôme")}</strong> :
+      ${safe(p.plot_passage || "Aucun plot enregistré")}
+      ${p.plot_passage ? `
+        <button class="delete-plot"
+          data-pair-id="${safe(p.id)}"
+          type="button">
+          Supprimer
+        </button>
+      ` : ""}
+    </p>
+  `).join("") || '<p class="empty">Aucun binôme enregistré.</p>';
 }
+
+/* SUPPRESSION D'UN PLOT */
+$("plots").addEventListener("click", async (event) => {
+  const button = event.target.closest(".delete-plot");
+  if (!button) return;
+
+  const pairId = button.dataset.pairId;
+
+  if (!confirm("Veux-tu vraiment supprimer le plot de ce binôme ?")) {
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Suppression…";
+
+  const { error } = await db
+    .from("binomes")
+    .update({ plot_passage: null })
+    .eq("id", pairId)
+    .eq("classe_id", currentClass);
+
+  if (error) {
+    message("Suppression impossible : " + error.message);
+    button.disabled = false;
+    button.textContent = "Supprimer";
+    return;
+  }
+
+  message("Plot supprimé.");
+  await loadResults();
+});
+
 function renderStatistics() {
   const count = currentRelays.length;
+
   if (!count) {
     $("classStats").innerHTML = `
       <div class="stat"><strong>0</strong>Relais enregistrés</div>
@@ -366,26 +480,32 @@ function renderStatistics() {
     `;
     return;
   }
+
   const gaps = currentRelays.map(r => absoluteGap(r.ecart));
   const best = Math.min(...gaps);
   const average = gaps.reduce((a, b) => a + b, 0) / count;
+
   $("classStats").innerHTML = `
     <div class="stat"><strong>${count}</strong>Relais enregistrés</div>
     <div class="stat"><strong>${best.toFixed(2)} s</strong>Meilleur écart</div>
     <div class="stat"><strong>${average.toFixed(2)} s</strong>Écart absolu moyen</div>
   `;
 }
+
 function renderRanking() {
   const names = getPairNames();
   const grouped = {};
+
   currentRelays.forEach(r => {
     if (!grouped[r.binome_id]) grouped[r.binome_id] = [];
     grouped[r.binome_id].push(r);
   });
+
   const ranking = Object.entries(grouped).map(([id, relays]) => {
     const gaps = relays.map(r => absoluteGap(r.ecart));
     const average = gaps.reduce((a, b) => a + b, 0) / gaps.length;
     const best = Math.min(...gaps);
+
     return {
       id,
       name: names[id] || "Binôme",
@@ -394,11 +514,13 @@ function renderRanking() {
       best
     };
   }).sort((a, b) => a.average - b.average);
+
   if (!ranking.length) {
     $("ranking").innerHTML =
       '<p class="empty">Le classement apparaîtra dès le premier relais.</p>';
     return;
   }
+
   $("ranking").innerHTML = `
     <div class="table-wrap">
       <table>
@@ -423,17 +545,21 @@ function renderRanking() {
     </div>
   `;
 }
+
 function renderProgressChoices() {
   const names = getPairNames();
   const previous = $("progressSelect").value;
+
   const pairsWithResults = currentPairs.filter(p =>
     currentRelays.some(r => r.binome_id === p.id)
   );
+
   $("progressSelect").innerHTML =
     '<option value="">Choisir un binôme</option>' +
     pairsWithResults.map(p =>
       `<option value="${p.id}">${safe(names[p.id])}</option>`
     ).join("");
+
   if (pairsWithResults.some(p => p.id === previous)) {
     $("progressSelect").value = previous;
     renderProgress();
@@ -442,45 +568,56 @@ function renderProgressChoices() {
       '<p class="empty">Choisis un binôme pour afficher sa progression.</p>';
   }
 }
+
 function renderProgress() {
   const id = $("progressSelect").value;
+
   if (!id) {
     $("progressChart").innerHTML =
       '<p class="empty">Choisis un binôme pour afficher sa progression.</p>';
     return;
   }
+
   const data = currentRelays
     .filter(r => r.binome_id === id)
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
   if (!data.length) {
     $("progressChart").innerHTML =
       '<p class="empty">Aucun relais enregistré pour ce binôme.</p>';
     return;
   }
+
   const values = data.map(r => absoluteGap(r.ecart));
   const max = Math.max(...values, 0.05);
   const width = 700, height = 250, left = 55, right = 25, top = 25, bottom = 45;
   const chartWidth = width - left - right;
   const chartHeight = height - top - bottom;
+
   const points = values.map((v, i) => {
     const x = data.length === 1 ? left + chartWidth / 2 :
       left + i * chartWidth / (data.length - 1);
     const y = top + chartHeight - (v / max) * chartHeight;
     return { x, y, value: v };
   });
+
   const polyline = points.map(p => `${p.x},${p.y}`).join(" ");
+
   const circles = points.map((p, i) => `
     <circle cx="${p.x}" cy="${p.y}" r="5" fill="#174b8a">
       <title>Passage ${i + 1} : ${p.value.toFixed(2)} s</title>
     </circle>
   `).join("");
+
   const labels = points.map((p, i) => `
     <text x="${p.x}" y="${height - 12}" text-anchor="middle"
       font-size="12" fill="#596579">${i + 1}</text>
   `).join("");
+
   const lines = [0, 0.5, 1].map(f => {
     const y = top + chartHeight * f;
     const val = max * (1 - f);
+
     return `
       <line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}"
         stroke="#dce2e9" stroke-width="1"/>
@@ -488,6 +625,7 @@ function renderProgress() {
         font-size="12" fill="#596579">${val.toFixed(2)}</text>
     `;
   }).join("");
+
   $("progressChart").innerHTML = `
     <p class="small">Écart absolu en secondes. Plus la courbe descend vers zéro, plus le binôme se rapproche de son temps cible.</p>
     <svg viewBox="0 0 ${width} ${height}" role="img"
@@ -500,17 +638,21 @@ function renderProgress() {
     <p class="small">Passages successifs, du plus ancien au plus récent.</p>
   `;
 }
+
 /* HISTORIQUE DES RELAIS AVEC SUPPRESSION */
 function renderHistory() {
   const names = getPairNames();
+
   const ordered = [...currentRelays].sort(
     (a, b) => new Date(b.created_at) - new Date(a.created_at)
   );
+
   if (!ordered.length) {
     $("results").innerHTML =
       '<p class="empty">Aucun relais enregistré.</p>';
     return;
   }
+
   $("results").innerHTML = `
     <div class="table-wrap">
       <table>
@@ -546,39 +688,49 @@ function renderHistory() {
     </div>
   `;
 }
+
 /* SUPPRESSION D'UN SEUL RELAIS */
 $("results").addEventListener("click", async (event) => {
   const button = event.target.closest(".delete-relay");
   if (!button) return;
+
   const relayId = button.dataset.relayId;
+
   if (!confirm("Veux-tu vraiment supprimer définitivement ce relais ?")) {
     return;
   }
+
   button.disabled = true;
   button.textContent = "Suppression…";
+
   const { error } = await db
     .from("relais")
     .delete()
     .eq("id", relayId)
     .eq("classe_id", currentClass);
+
   if (error) {
     message("Suppression impossible : " + error.message);
     button.disabled = false;
     button.textContent = "Supprimer";
     return;
   }
+
   message("Relais supprimé. Les statistiques sont actualisées.");
   await loadResults();
 });
+
 /* SUIVI INDIVIDUEL DES ELEVES */
 function renderIndividualChoices() {
   const select = $("individualSelect");
   const previous = select.value;
+
   select.innerHTML =
     '<option value="">Choisir un élève</option>' +
     students.map(s =>
       `<option value="${s.id}">${safe(s.prenom)}</option>`
     ).join("");
+
   if (students.some(s => s.id === previous)) {
     select.value = previous;
     renderIndividual();
@@ -590,8 +742,10 @@ function renderIndividualChoices() {
     $("individualHistory").innerHTML = "";
   }
 }
+
 function renderIndividual() {
   const studentId = $("individualSelect").value;
+
   if (!studentId) {
     $("individualStats").innerHTML = "";
     $("individualChart").innerHTML =
@@ -599,21 +753,28 @@ function renderIndividual() {
     $("individualHistory").innerHTML = "";
     return;
   }
+
   const student = students.find(s => s.id === studentId);
   if (!student) return;
+
   const pairsById = Object.fromEntries(
     currentPairs.map(p => [p.id, p])
   );
+
   const names = Object.fromEntries(
     students.map(s => [s.id, s.prenom])
   );
+
   const involvedPairs = currentPairs.filter(p =>
     p.donneur_id === studentId || p.receveur_id === studentId
   );
+
   const involvedPairIds = new Set(involvedPairs.map(p => p.id));
+
   const relays = currentRelays
     .filter(r => involvedPairIds.has(r.binome_id))
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
   $("individualStats").innerHTML = `
     <div class="profile-intro"><strong>${safe(student.prenom)}</strong></div>
     <div class="stats">
@@ -631,15 +792,19 @@ function renderIndividual() {
       </div>
     </div>
   `;
+
   renderIndividualChart(relays, pairsById, studentId, names);
+
   const ordered = [...relays].sort(
     (a, b) => new Date(b.created_at) - new Date(a.created_at)
   );
+
   if (!ordered.length) {
     $("individualHistory").innerHTML =
       '<p class="empty">Aucun relais enregistré pour cet élève.</p>';
     return;
   }
+
   $("individualHistory").innerHTML = `
     <div class="table-wrap">
       <table>
@@ -653,8 +818,10 @@ function renderIndividual() {
           ${ordered.map(r => {
             const pair = pairsById[r.binome_id];
             if (!pair) return "";
+
             const isGiver = pair.donneur_id === studentId;
             const partnerId = isGiver ? pair.receveur_id : pair.donneur_id;
+
             return `
               <tr>
                 <td>${safe(new Date(r.created_at).toLocaleString("fr-FR"))}</td>
@@ -672,44 +839,54 @@ function renderIndividual() {
     </div>
   `;
 }
+
 function renderIndividualChart(relays, pairsById, studentId, names) {
   if (!relays.length) {
     $("individualChart").innerHTML =
       '<p class="empty">Le graphique apparaîtra après le premier relais de cet élève.</p>';
     return;
   }
+
   const values = relays.map(r => absoluteGap(r.ecart));
   const max = Math.max(...values, 0.05);
   const width = 700, height = 270, left = 55, right = 25, top = 25, bottom = 65;
   const chartWidth = width - left - right;
   const chartHeight = height - top - bottom;
+
   const points = values.map((v, i) => ({
     x: relays.length === 1 ? left + chartWidth / 2 :
       left + i * chartWidth / (relays.length - 1),
     y: top + chartHeight - (v / max) * chartHeight,
     value: v
   }));
+
   const polyline = points.map(p => `${p.x},${p.y}`).join(" ");
+
   const circles = points.map((p, i) => {
     const pair = pairsById[relays[i].binome_id];
     const role = pair ?
       (pair.donneur_id === studentId ? "Donneur" : "Receveur") : "";
+
     const partner = pair ?
       names[pair.donneur_id === studentId ?
         pair.receveur_id : pair.donneur_id] : "";
+
     return `
       <circle cx="${p.x}" cy="${p.y}" r="5" fill="#174b8a">
         <title>Relais ${i + 1} — ${role}, avec ${safe(partner || "un partenaire")} — écart ${p.value.toFixed(2)} s</title>
       </circle>
     `;
   }).join("");
+
   const labels = points.map((p, i) => `
     <text x="${p.x}" y="${height - 32}" text-anchor="middle"
       font-size="12" fill="#596579">${i + 1}</text>
   `).join("");
+
   const lines = [0, 0.5, 1].map(f => {
     const y = top + chartHeight * f;
     const val = max * (1 - f);
+
     return `
       <line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}"
         stroke="#dce2e9" stroke-width="1"/>
@@ -717,6 +894,7 @@ function renderIndividualChart(relays, pairsById, studentId, names) {
         font-size="12" fill="#596579">${val.toFixed(2)}</text>
     `;
   }).join("");
+
   $("individualChart").innerHTML = `
     <p class="small">Écart absolu en secondes, dans l'ordre chronologique. Les numéros correspondent aux relais du tableau ci-dessous (du plus ancien au plus récent).</p>
     <svg viewBox="0 0 ${width} ${height}" role="img"
@@ -731,8 +909,10 @@ function renderIndividualChart(relays, pairsById, studentId, names) {
     </svg>
   `;
 }
+
 $("individualSelect").onchange = renderIndividual;
 $("progressSelect").onchange = renderProgress;
+
 checkSession();
 </script>
 </body>
