@@ -57,6 +57,39 @@
       margin-top: 15px;
     }
     #message { white-space: pre-wrap; }
+
+    .bilan-relais {
+      padding: 20px;
+      border-radius: 12px;
+      margin-top: 18px;
+      text-align: center;
+      color: #172033;
+    }
+    .bilan-relais h3 {
+      margin-top: 0;
+      font-size: 23px;
+    }
+    .bilan-relais p {
+      font-size: 17px;
+      margin: 8px 0;
+    }
+    .bilan-rouge {
+      background: #fecaca;
+      border: 2px solid #dc2626;
+    }
+    .bilan-jaune {
+      background: #fef08a;
+      border: 2px solid #eab308;
+    }
+    .bilan-vert {
+      background: #bbf7d0;
+      border: 2px solid #16a34a;
+    }
+    .bilan-vert-fonce {
+      background: #166534;
+      border: 2px solid #14532d;
+      color: white;
+    }
   </style>
 </head>
 <body>
@@ -101,6 +134,8 @@
     <label for="temps">Temps réalisé en secondes</label>
     <input id="temps" type="number" min="0.01" step="0.01" placeholder="Exemple : 8.45">
     <button id="enregistrerTemps" disabled>Enregistrer mon temps</button>
+
+    <div id="bilanRelais" class="bilan-relais" hidden aria-live="polite"></div>
   </section>
 </main>
 
@@ -226,6 +261,8 @@ async function calculerCible() {
     $("cible").hidden = false;
     $("cible").textContent =
       "Temps cible : " + tempsCible.toFixed(2) + " secondes";
+
+    $("bilanRelais").hidden = true;
     $("enregistrerPlot").disabled = false;
     $("enregistrerTemps").disabled = false;
     message("Temps cible calculé !");
@@ -239,7 +276,7 @@ async function enregistrerPlot() {
     const plot = $("plot").value.trim();
     if (!plot) throw new Error("Indique le repère du plot.");
 
-    const resultat = await appelerFonction({
+    await appelerFonction({
       p_code: codeClasse,
       p_action: "enregistrer_plot",
       p_donneur_id: $("donneur").value,
@@ -254,10 +291,53 @@ async function enregistrerPlot() {
   }
 }
 
+function afficherBilan(tempsRealise) {
+  const ecart = Number((tempsCible - tempsRealise).toFixed(2));
+  const bilan = $("bilanRelais");
+
+  let classe;
+  let titre;
+  let detail;
+
+  if (ecart < -1) {
+    classe = "bilan-rouge";
+    titre = "🔴 Encore un effort !";
+    detail = "Retard de " + Math.abs(ecart).toFixed(2) + " seconde(s) sur la cible.";
+  } else if (ecart < 0) {
+    classe = "bilan-jaune";
+    titre = "🟡 Vous êtes proches !";
+    detail = "Retard de " + Math.abs(ecart).toFixed(2) + " seconde(s) sur la cible.";
+  } else if (ecart >= 0.5) {
+    classe = "bilan-vert-fonce";
+    titre = "🟢 Excellent relais !";
+    detail = "Cible améliorée de " + ecart.toFixed(2) + " seconde(s) !";
+  } else {
+    classe = "bilan-vert";
+    titre = "🟢 Bravo !";
+    if (ecart === 0) {
+      detail = "Vous avez exactement égalé votre performance cible !";
+    } else {
+      detail = "Cible améliorée de " + ecart.toFixed(2) + " seconde(s) !";
+    }
+  }
+
+  bilan.className = "bilan-relais " + classe;
+  bilan.innerHTML = `
+    <h3>${titre}</h3>
+    <p>Temps cible : ${tempsCible.toFixed(2)} s</p>
+    <p>Temps réalisé : ${tempsRealise.toFixed(2)} s</p>
+    <p><strong>${detail}</strong></p>
+  `;
+  bilan.hidden = false;
+}
+
 async function enregistrerTemps() {
   try {
     const temps = Number($("temps").value);
     if (!(temps > 0)) throw new Error("Saisis un temps valide.");
+    if (!(tempsCible > 0)) throw new Error("Calcule d'abord le temps cible.");
+
+    $("enregistrerTemps").disabled = true;
 
     await appelerFonction({
       p_code: codeClasse,
@@ -268,9 +348,12 @@ async function enregistrerTemps() {
       p_temps_realise: temps
     });
 
-    message("Temps enregistré !");
+    afficherBilan(temps);
+    message("Temps enregistré avec succès !");
   } catch (e) {
     message("Erreur : " + e.message);
+  } finally {
+    $("enregistrerTemps").disabled = false;
   }
 }
 
