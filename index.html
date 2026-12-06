@@ -106,5 +106,28 @@
 
   <footer>Course de relais · EPS</footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+  const SUPABASE_URL = "https://vgrcdpakureoklaoruki.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_N1Hxi_IgXkjqRV0hsRjvQw_z2jrElgi";
+
+  const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY
+  );
+
+  async function connecterEleve() {
+    const { data, error } = await supabaseClient.auth.signInAnonymously();
+
+    if (error) {
+      console.error("Erreur de connexion :", error.message);
+      return false;
+    }
+
+    console.log("Connexion Supabase réussie.");
+    return true;
+  }
+
+  connecterEleve();
+</script>
 </body>
 </html>
