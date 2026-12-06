@@ -1,0 +1,338 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Course de relais - Espace enseignant</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f3f5f8; margin:0; padding:18px; color:#172033; }
+    main { max-width:850px; margin:auto; }
+    section { background:white; padding:18px; margin:14px 0; border-radius:12px; }
+    h1 { color:#174b8a; }
+    h2 { font-size:19px; }
+    input, select, button { box-sizing:border-box; width:100%; padding:12px; margin:6px 0; border:1px solid #ccd3dd; border-radius:8px; font-size:16px; }
+    button { background:#174b8a; color:white; border:0; font-weight:bold; cursor:pointer; }
+    button.secondary { background:#596579; }
+    .student { border-top:1px solid #ddd; padding:12px 0; }
+    .times { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .small { color:#596579; font-size:13px; }
+    #message { padding:10px; white-space:pre-wrap; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🏃 Course de relais</h1>
+  <h2>Espace enseignant</h2>
+
+  <section id="login">
+    <h2>Connexion enseignant</h2>
+    <input id="email" type="email" placeholder="Adresse e-mail">
+    <input id="password" type="password" placeholder="Mot de passe">
+    <button id="loginButton">Se connecter</button>
+    <p class="small">Utilise ton compte enseignant Supabase.</p>
+  </section>
+
+  <div id="dashboard" class="hidden">
+    <section>
+      <p id="teacherEmail"></p>
+      <button class="secondary" id="logoutButton">Se déconnecter</button>
+    </section>
+
+    <section>
+      <h2>Mes classes</h2>
+      <select id="classSelect">
+        <option value="">Choisir une classe</option>
+      </select>
+      <h3>Créer une classe</h3>
+      <input id="newClassName" placeholder="Nom de la classe (ex. 5e2)">
+      <input id="newClassLevel" placeholder="Niveau (ex. 5e)">
+      <input id="newClassYear" placeholder="Année scolaire (ex. 2026-2027)">
+      <input id="newClassCode" placeholder="Code d'accès élèves">
+      <button id="createClassButton">Créer la classe</button>
+    </section>
+
+    <section id="classArea" class="hidden">
+      <h2>Ajouter un élève</h2>
+      <input id="studentName" placeholder="Prénom de l'élève">
+      <button id="addStudentButton">Ajouter l'élève</button>
+
+      <h2>Élèves et temps individuels</h2>
+      <p class="small">Les temps sont exprimés en secondes. Exemple : 5,42.</p>
+      <div id="students"></div>
+      <button id="saveAllButton">Enregistrer les temps modifiés</button>
+    </section>
+
+    <section id="resultsArea" class="hidden">
+      <h2>Plots de passage enregistrés</h2>
+      <div id="plots"></div>
+      <h2>Historique des relais</h2>
+      <div id="results"></div>
+    </section>
+  </div>
+
+  <p id="message" role="status"></p>
+</main>
+
+<script>
+const SUPABASE_URL = "https://vgrcdpakureoklaoruki.supabase.co";
+const SUPABASE_KEY = "sb_publishable_N1Hxi_IgXkjqRV0hsRjvQw_z2jrElgi";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let currentClass = null;
+let students = [];
+
+const $ = id => document.getElementById(id);
+const message = text => $("message").textContent = text;
+
+function safe(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+async function checkSession() {
+  const { data } = await db.auth.getSession();
+  const user = data.session?.user;
+
+  if (user && user.email && !user.is_anonymous) {
+    currentUser = user;
+    await showDashboard();
+  }
+}
+
+async function showDashboard() {
+  $("login").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  $("teacherEmail").textContent = "Connecté : " + currentUser.email;
+  await loadClasses();
+}
+
+$("loginButton").onclick = async () => {
+  message("Connexion en cours…");
+  const { data, error } = await db.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+
+  if (error) {
+    message("Connexion impossible : " + error.message);
+    return;
+  }
+
+  if (!data.user?.email || data.user.is_anonymous) {
+    await db.auth.signOut();
+    message("Un compte enseignant avec e-mail est nécessaire.");
+    return;
+  }
+
+  currentUser = data.user;
+  message("");
+  await showDashboard();
+};
+
+$("logoutButton").onclick = async () => {
+  await db.auth.signOut();
+  currentUser = null;
+  currentClass = null;
+  $("dashboard").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  message("Déconnexion effectuée.");
+};
+
+async function loadClasses() {
+  const { data, error } = await db
+    .from("classes")
+    .select("id, nom, code, niveau, annee_scolaire")
+    .eq("enseignant_id", currentUser.id)
+    .order("nom");
+
+  if (error) {
+    message("Erreur lors du chargement des classes : " + error.message);
+    return;
+  }
+
+  $("classSelect").innerHTML =
+    '<option value="">Choisir une classe</option>' +
+    data.map(c => `<option value="${c.id}">${safe(c.nom)} — ${safe(c.annee_scolaire || "")}</option>`).join("");
+}
+
+$("createClassButton").onclick = async () => {
+  const nom = $("newClassName").value.trim();
+  const code = $("newClassCode").value.trim();
+
+  if (!nom || !code) {
+    message("Indique au minimum le nom et le code de la classe.");
+    return;
+  }
+
+  const { error } = await db.from("classes").insert({
+    nom,
+    code,
+    niveau: $("newClassLevel").value.trim() || null,
+    annee_scolaire: $("newClassYear").value.trim() || null,
+    enseignant_id: currentUser.id
+  });
+
+  if (error) {
+    message("Création impossible : " + error.message);
+    return;
+  }
+
+  $("newClassName").value = "";
+  $("newClassCode").value = "";
+  message("Classe créée.");
+  await loadClasses();
+};
+
+$("classSelect").onchange = async () => {
+  currentClass = $("classSelect").value || null;
+  $("classArea").classList.toggle("hidden", !currentClass);
+  $("resultsArea").classList.toggle("hidden", !currentClass);
+
+  if (currentClass) {
+    await loadStudents();
+    await loadResults();
+  }
+};
+
+async function loadStudents() {
+  const { data, error } = await db
+    .from("eleves")
+    .select("id, prenom, temps_arrete, temps_lance")
+    .eq("classe_id", currentClass)
+    .order("prenom");
+
+  if (error) {
+    message("Erreur élèves : " + error.message);
+    return;
+  }
+
+  students = data || [];
+  renderStudents();
+}
+
+function renderStudents() {
+  $("students").innerHTML = students.map((s, i) => `
+    <div class="student">
+      <strong>${safe(s.prenom)}</strong>
+      <div class="times">
+        <label>Départ arrêté (s)
+          <input type="number" step="0.01" min="0"
+            data-index="${i}" data-field="temps_arrete"
+            value="${s.temps_arrete ?? ""}">
+        </label>
+        <label>Départ lancé (s)
+          <input type="number" step="0.01" min="0"
+            data-index="${i}" data-field="temps_lance"
+            value="${s.temps_lance ?? ""}">
+        </label>
+      </div>
+    </div>
+  `).join("") || "<p>Aucun élève dans cette classe.</p>";
+}
+
+$("addStudentButton").onclick = async () => {
+  const prenom = $("studentName").value.trim();
+  if (!prenom || !currentClass) {
+    message("Indique le prénom de l'élève.");
+    return;
+  }
+
+  const { error } = await db.from("eleves").insert({
+    classe_id: currentClass,
+    prenom
+  });
+
+  if (error) {
+    message("Ajout impossible : " + error.message);
+    return;
+  }
+
+  $("studentName").value = "";
+  message("Élève ajouté.");
+  await loadStudents();
+};
+
+$("saveAllButton").onclick = async () => {
+  const inputs = $("students").querySelectorAll("input[data-index]");
+
+  for (const input of inputs) {
+    const student = students[Number(input.dataset.index)];
+    const field = input.dataset.field;
+    const raw = input.value.trim();
+    const value = raw === "" ? null : Number(raw);
+
+    if (value !== null && (!Number.isFinite(value) || value <= 0)) {
+      message("Un temps doit être un nombre positif.");
+      return;
+    }
+
+    const { error } = await db.from("eleves")
+      .update({ [field]: value })
+      .eq("id", student.id)
+      .eq("classe_id", currentClass);
+
+    if (error) {
+      message("Erreur d'enregistrement : " + error.message);
+      return;
+    }
+  }
+
+  message("Temps enregistrés.");
+  await loadStudents();
+};
+
+async function loadResults() {
+  const { data: pairs, error: pairError } = await db
+    .from("binomes")
+    .select("id, donneur_id, receveur_id, plot_passage")
+    .eq("classe_id", currentClass);
+
+  if (pairError) {
+    message("Erreur binômes : " + pairError.message);
+    return;
+  }
+
+  const names = Object.fromEntries(students.map(s => [s.id, s.prenom]));
+
+  $("plots").innerHTML = (pairs || []).map(p => `
+    <p><strong>${safe(names[p.donneur_id] || "Élève")} → ${safe(names[p.receveur_id] || "Élève")}</strong> :
+    ${safe(p.plot_passage || "Aucun plot enregistré")}</p>
+  `).join("") || "<p>Aucun plot enregistré.</p>";
+
+  const { data: relays, error: relayError } = await db
+    .from("relais")
+    .select("id, binome_id, temps_cible, temps_realise, ecart, created_at")
+    .eq("classe_id", currentClass)
+    .order("created_at", { ascending: false });
+
+  if (relayError) {
+    message("Erreur résultats : " + relayError.message);
+    return;
+  }
+
+  const pairNames = Object.fromEntries((pairs || []).map(p => [
+    p.id,
+    (names[p.donneur_id] || "Élève") + " → " + (names[p.receveur_id] || "Élève")
+  ]));
+
+  $("results").innerHTML = (relays || []).map(r => `
+    <p>
+      <strong>${safe(pairNames[r.binome_id] || "Binôme")}</strong><br>
+      Cible : ${safe(r.temps_cible)} s |
+      Réalisé : ${safe(r.temps_realise)} s |
+      Écart : ${safe(r.ecart)} s<br>
+      <span class="small">${safe(new Date(r.created_at).toLocaleString("fr-FR"))}</span>
+    </p><hr>
+  `).join("") || "<p>Aucun relais enregistré.</p>";
+}
+
+checkSession();
+</script>
+</body>
+</html>
