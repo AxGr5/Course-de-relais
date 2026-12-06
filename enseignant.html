@@ -7,96 +7,31 @@
   <title>Course de relais - Espace enseignant</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f3f5f8;
-      margin: 0;
-      padding: 18px;
-      color: #172033;
-    }
+    body { font-family: Arial, sans-serif; background: #f3f5f8; margin: 0; padding: 18px; color: #172033; }
     main { max-width: 950px; margin: auto; }
-    section {
-      background: white;
-      padding: 18px;
-      margin: 14px 0;
-      border-radius: 12px;
-      box-shadow: 0 2px 8px #00000008;
-    }
+    section { background: white; padding: 18px; margin: 14px 0; border-radius: 12px; box-shadow: 0 2px 8px #00000008; }
     h1 { color: #174b8a; }
     h2 { font-size: 19px; }
-    input, select, button {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 12px;
-      margin: 6px 0;
-      border: 1px solid #ccd3dd;
-      border-radius: 8px;
-      font-size: 16px;
-    }
-    button {
-      background: #174b8a;
-      color: white;
-      border: 0;
-      font-weight: bold;
-      cursor: pointer;
-    }
+    input, select, button { box-sizing: border-box; width: 100%; padding: 12px; margin: 6px 0; border: 1px solid #ccd3dd; border-radius: 8px; font-size: 16px; }
+    button { background: #174b8a; color: white; border: 0; font-weight: bold; cursor: pointer; }
     button.secondary { background: #596579; }
-    .student {
-      border-top: 1px solid #ddd;
-      padding: 12px 0;
-    }
-    .times {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
+    .student { border-top: 1px solid #ddd; padding: 12px 0; }
+    .times { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .small { color: #596579; font-size: 13px; }
     #message { padding: 10px; white-space: pre-wrap; }
     .hidden { display: none; }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-    .stat {
-      background: #edf3fa;
-      border-radius: 10px;
-      padding: 14px;
-      text-align: center;
-    }
-    .stat strong {
-      display: block;
-      font-size: 23px;
-      color: #174b8a;
-      margin-bottom: 5px;
-    }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .stat { background: #edf3fa; border-radius: 10px; padding: 14px; text-align: center; }
+    .stat strong { display: block; font-size: 23px; color: #174b8a; margin-bottom: 5px; }
     .table-wrap { overflow-x: auto; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-      min-width: 490px;
-    }
-    th, td {
-      padding: 10px 8px;
-      text-align: left;
-      border-bottom: 1px solid #e1e5eb;
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 490px; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #e1e5eb; }
     th { background: #edf3fa; }
     .good { color: #16834b; font-weight: bold; }
-    .chart {
-      width: 100%;
-      overflow: hidden;
-    }
-    .chart svg {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-    .empty {
-      color: #596579;
-      padding: 12px 0;
-    }
+    .chart { width: 100%; overflow: hidden; }
+    .chart svg { width: 100%; height: auto; display: block; }
+    .empty { color: #596579; padding: 12px 0; }
+    .profile-intro { background: #edf3fa; border-radius: 10px; padding: 12px; margin: 10px 0; }
     @media (max-width: 550px) {
       .stats { grid-template-columns: 1fr; }
       .times { grid-template-columns: 1fr; }
@@ -139,38 +74,43 @@
       <h2>Ajouter un élève</h2>
       <input id="studentName" placeholder="Prénom de l'élève">
       <button id="addStudentButton">Ajouter l'élève</button>
-
       <h2>Élèves et temps individuels</h2>
       <p class="small">Les temps sont exprimés en secondes. Exemple : 5,42.</p>
       <div id="students"></div>
       <button id="saveAllButton">Enregistrer les temps modifiés</button>
     </section>
 
+    <section id="individualArea" class="hidden">
+      <h2>👤 Suivi individuel des élèves</h2>
+      <p class="small">Choisis un élève pour consulter ses temps et tous les relais auxquels il a participé.</p>
+      <select id="individualSelect">
+        <option value="">Choisir un élève</option>
+      </select>
+      <div id="individualStats"></div>
+      <h3>📈 Évolution des écarts de ses relais</h3>
+      <div id="individualChart" class="chart"></div>
+      <p class="small">L'écart dépend du binôme et du temps cible de chaque passage. Le graphique donne donc un aperçu des relais successifs, même si les partenaires peuvent changer.</p>
+      <h3>Historique des relais de cet élève</h3>
+      <div id="individualHistory"></div>
+    </section>
+
     <section id="resultsArea" class="hidden">
       <h2>📊 Bilan de la classe</h2>
       <div id="classStats" class="stats"></div>
-
       <h2>🏆 Classement des binômes</h2>
-      <p class="small">
-        Classement selon l'écart absolu moyen au temps cible.
-        Plus la valeur est proche de zéro, meilleur est le résultat.
-      </p>
+      <p class="small">Classement selon l'écart absolu moyen au temps cible. Plus la valeur est proche de zéro, meilleur est le résultat.</p>
       <div id="ranking"></div>
-
       <h2>📈 Progression d'un binôme</h2>
       <select id="progressSelect">
         <option value="">Choisir un binôme</option>
       </select>
       <div id="progressChart" class="chart"></div>
-
       <h2>Plots de passage enregistrés</h2>
       <div id="plots"></div>
-
       <h2>Historique des relais</h2>
       <div id="results"></div>
     </section>
   </div>
-
   <p id="message" role="status"></p>
 </main>
 
@@ -308,11 +248,17 @@ $("createClassButton").onclick = async () => {
 $("classSelect").onchange = async () => {
   currentClass = $("classSelect").value || null;
   $("classArea").classList.toggle("hidden", !currentClass);
+  $("individualArea").classList.toggle("hidden", !currentClass);
   $("resultsArea").classList.toggle("hidden", !currentClass);
 
   if (currentClass) {
     await loadStudents();
     await loadResults();
+    renderIndividualChoices();
+  } else {
+    students = [];
+    currentPairs = [];
+    currentRelays = [];
   }
 };
 
@@ -372,6 +318,7 @@ $("addStudentButton").onclick = async () => {
   $("studentName").value = "";
   message("Élève ajouté.");
   await loadStudents();
+  renderIndividualChoices();
 };
 
 $("saveAllButton").onclick = async () => {
@@ -401,6 +348,7 @@ $("saveAllButton").onclick = async () => {
 
   message("Temps enregistrés.");
   await loadStudents();
+  renderIndividualChoices();
 };
 
 async function loadResults() {
@@ -433,6 +381,7 @@ async function loadResults() {
   renderRanking();
   renderProgressChoices();
   renderHistory();
+  renderIndividualChoices();
 }
 
 function getPairNames() {
@@ -470,18 +419,9 @@ function renderStatistics() {
   const average = gaps.reduce((a, b) => a + b, 0) / count;
 
   $("classStats").innerHTML = `
-    <div class="stat">
-      <strong>${count}</strong>
-      Relais enregistrés
-    </div>
-    <div class="stat">
-      <strong>${best.toFixed(2)} s</strong>
-      Meilleur écart
-    </div>
-    <div class="stat">
-      <strong>${average.toFixed(2)} s</strong>
-      Écart absolu moyen
-    </div>
+    <div class="stat"><strong>${count}</strong>Relais enregistrés</div>
+    <div class="stat"><strong>${best.toFixed(2)} s</strong>Meilleur écart</div>
+    <div class="stat"><strong>${average.toFixed(2)} s</strong>Écart absolu moyen</div>
   `;
 }
 
@@ -519,11 +459,8 @@ function renderRanking() {
       <table>
         <thead>
           <tr>
-            <th>Rang</th>
-            <th>Binôme</th>
-            <th>Relais</th>
-            <th>Meilleur écart</th>
-            <th>Écart moyen</th>
+            <th>Rang</th><th>Binôme</th><th>Relais</th>
+            <th>Meilleur écart</th><th>Écart moyen</th>
           </tr>
         </thead>
         <tbody>
@@ -533,9 +470,7 @@ function renderRanking() {
               <td><strong>${safe(p.name)}</strong></td>
               <td>${p.count}</td>
               <td>${p.best.toFixed(2)} s</td>
-              <td class="${i === 0 ? "good" : ""}">
-                ${p.average.toFixed(2)} s
-              </td>
+              <td class="${i === 0 ? "good" : ""}">${p.average.toFixed(2)} s</td>
             </tr>
           `).join("")}
         </tbody>
@@ -588,25 +523,18 @@ function renderProgress() {
 
   const values = data.map(r => absoluteGap(r.ecart));
   const max = Math.max(...values, 0.05);
-  const width = 700;
-  const height = 250;
-  const left = 55;
-  const right = 25;
-  const top = 25;
-  const bottom = 45;
+  const width = 700, height = 250, left = 55, right = 25, top = 25, bottom = 45;
   const chartWidth = width - left - right;
   const chartHeight = height - top - bottom;
 
   const points = values.map((v, i) => {
-    const x = data.length === 1
-      ? left + chartWidth / 2
-      : left + i * chartWidth / (data.length - 1);
+    const x = data.length === 1 ? left + chartWidth / 2 :
+      left + i * chartWidth / (data.length - 1);
     const y = top + chartHeight - (v / max) * chartHeight;
     return { x, y, value: v };
   });
 
   const polyline = points.map(p => `${p.x},${p.y}`).join(" ");
-
   const circles = points.map((p, i) => `
     <circle cx="${p.x}" cy="${p.y}" r="5" fill="#174b8a">
       <title>Passage ${i + 1} : ${p.value.toFixed(2)} s</title>
@@ -614,38 +542,29 @@ function renderProgress() {
   `).join("");
 
   const labels = points.map((p, i) => `
-    <text x="${p.x}" y="${height - 12}"
-      text-anchor="middle" font-size="12" fill="#596579">
-      ${i + 1}
-    </text>
+    <text x="${p.x}" y="${height - 12}" text-anchor="middle"
+      font-size="12" fill="#596579">${i + 1}</text>
   `).join("");
 
   const lines = [0, 0.5, 1].map(f => {
     const y = top + chartHeight * f;
     const val = max * (1 - f);
     return `
-      <line x1="${left}" y1="${y}" x2="${width - right}"
-        y2="${y}" stroke="#dce2e9" stroke-width="1"/>
-      <text x="${left - 8}" y="${y + 4}"
-        text-anchor="end" font-size="12" fill="#596579">
-        ${val.toFixed(2)}
-      </text>
+      <line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}"
+        stroke="#dce2e9" stroke-width="1"/>
+      <text x="${left - 8}" y="${y + 4}" text-anchor="end"
+        font-size="12" fill="#596579">${val.toFixed(2)}</text>
     `;
   }).join("");
 
   $("progressChart").innerHTML = `
-    <p class="small">
-      Écart absolu en secondes. Plus la courbe descend vers zéro,
-      plus le binôme se rapproche de son temps cible.
-    </p>
+    <p class="small">Écart absolu en secondes. Plus la courbe descend vers zéro, plus le binôme se rapproche de son temps cible.</p>
     <svg viewBox="0 0 ${width} ${height}" role="img"
       aria-label="Graphique de progression des écarts">
       ${lines}
-      <polyline points="${polyline}" fill="none"
-        stroke="#174b8a" stroke-width="3"
-        stroke-linecap="round" stroke-linejoin="round"/>
-      ${circles}
-      ${labels}
+      <polyline points="${polyline}" fill="none" stroke="#174b8a"
+        stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      ${circles}${labels}
     </svg>
     <p class="small">Passages successifs, du plus ancien au plus récent.</p>
   `;
@@ -653,14 +572,12 @@ function renderProgress() {
 
 function renderHistory() {
   const names = getPairNames();
-
   const ordered = [...currentRelays].sort(
     (a, b) => new Date(b.created_at) - new Date(a.created_at)
   );
 
   if (!ordered.length) {
-    $("results").innerHTML =
-      '<p class="empty">Aucun relais enregistré.</p>';
+    $("results").innerHTML = '<p class="empty">Aucun relais enregistré.</p>';
     return;
   }
 
@@ -668,13 +585,7 @@ function renderHistory() {
     <div class="table-wrap">
       <table>
         <thead>
-          <tr>
-            <th>Date</th>
-            <th>Binôme</th>
-            <th>Cible</th>
-            <th>Réalisé</th>
-            <th>Écart</th>
-          </tr>
+          <tr><th>Date</th><th>Binôme</th><th>Cible</th><th>Réalisé</th><th>Écart</th></tr>
         </thead>
         <tbody>
           ${ordered.map(r => `
@@ -692,6 +603,192 @@ function renderHistory() {
   `;
 }
 
+/* SUIVI INDIVIDUEL DES ELEVES */
+
+function renderIndividualChoices() {
+  const select = $("individualSelect");
+  const previous = select.value;
+
+  select.innerHTML =
+    '<option value="">Choisir un élève</option>' +
+    students.map(s =>
+      `<option value="${s.id}">${safe(s.prenom)}</option>`
+    ).join("");
+
+  if (students.some(s => s.id === previous)) {
+    select.value = previous;
+    renderIndividual();
+  } else {
+    select.value = "";
+    $("individualStats").innerHTML = "";
+    $("individualChart").innerHTML =
+      '<p class="empty">Choisis un élève pour afficher son évolution.</p>';
+    $("individualHistory").innerHTML = "";
+  }
+}
+
+function renderIndividual() {
+  const studentId = $("individualSelect").value;
+
+  if (!studentId) {
+    $("individualStats").innerHTML = "";
+    $("individualChart").innerHTML =
+      '<p class="empty">Choisis un élève pour afficher son évolution.</p>';
+    $("individualHistory").innerHTML = "";
+    return;
+  }
+
+  const student = students.find(s => s.id === studentId);
+  if (!student) return;
+
+  const pairsById = Object.fromEntries(
+    currentPairs.map(p => [p.id, p])
+  );
+  const names = Object.fromEntries(
+    students.map(s => [s.id, s.prenom])
+  );
+
+  const involvedPairs = currentPairs.filter(p =>
+    p.donneur_id === studentId || p.receveur_id === studentId
+  );
+  const involvedPairIds = new Set(involvedPairs.map(p => p.id));
+
+  const relays = currentRelays
+    .filter(r => involvedPairIds.has(r.binome_id))
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+  $("individualStats").innerHTML = `
+    <div class="profile-intro"><strong>${safe(student.prenom)}</strong></div>
+    <div class="stats">
+      <div class="stat">
+        <strong>${seconds(student.temps_arrete)}</strong>
+        Meilleur temps départ arrêté
+      </div>
+      <div class="stat">
+        <strong>${seconds(student.temps_lance)}</strong>
+        Meilleur temps départ lancé
+      </div>
+      <div class="stat">
+        <strong>${relays.length}</strong>
+        Relais enregistrés
+      </div>
+    </div>
+  `;
+
+  renderIndividualChart(relays, pairsById, studentId, names);
+
+  const ordered = [...relays].sort(
+    (a, b) => new Date(b.created_at) - new Date(a.created_at)
+  );
+
+  if (!ordered.length) {
+    $("individualHistory").innerHTML =
+      '<p class="empty">Aucun relais enregistré pour cet élève.</p>';
+    return;
+  }
+
+  $("individualHistory").innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th><th>Rôle</th><th>Partenaire</th>
+            <th>Binôme</th><th>Cible</th><th>Réalisé</th><th>Écart</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${ordered.map(r => {
+            const pair = pairsById[r.binome_id];
+            if (!pair) return "";
+            const isGiver = pair.donneur_id === studentId;
+            const partnerId = isGiver ? pair.receveur_id : pair.donneur_id;
+            return `
+              <tr>
+                <td>${safe(new Date(r.created_at).toLocaleString("fr-FR"))}</td>
+                <td>${isGiver ? "Donneur" : "Receveur"}</td>
+                <td>${safe(names[partnerId] || "Élève")}</td>
+                <td>${safe(names[pair.donneur_id] || "Élève")} → ${safe(names[pair.receveur_id] || "Élève")}</td>
+                <td>${seconds(r.temps_cible)}</td>
+                <td>${seconds(r.temps_realise)}</td>
+                <td>${signedGap(Number(r.ecart))}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderIndividualChart(relays, pairsById, studentId, names) {
+  if (!relays.length) {
+    $("individualChart").innerHTML =
+      '<p class="empty">Le graphique apparaîtra après le premier relais de cet élève.</p>';
+    return;
+  }
+
+  const values = relays.map(r => absoluteGap(r.ecart));
+  const max = Math.max(...values, 0.05);
+  const width = 700, height = 270, left = 55, right = 25, top = 25, bottom = 65;
+  const chartWidth = width - left - right;
+  const chartHeight = height - top - bottom;
+
+  const points = values.map((v, i) => ({
+    x: relays.length === 1 ? left + chartWidth / 2 :
+      left + i * chartWidth / (relays.length - 1),
+    y: top + chartHeight - (v / max) * chartHeight,
+    value: v
+  }));
+
+  const polyline = points.map(p => `${p.x},${p.y}`).join(" ");
+
+  const circles = points.map((p, i) => {
+    const pair = pairsById[relays[i].binome_id];
+    const role = pair ?
+      (pair.donneur_id === studentId ? "Donneur" : "Receveur") : "";
+    const partner = pair ?
+      names[pair.donneur_id === studentId ?
+        pair.receveur_id : pair.donneur_id] : "";
+
+    return `
+      <circle cx="${p.x}" cy="${p.y}" r="5" fill="#174b8a">
+        <title>Relais ${i + 1} — ${role}, avec ${safe(partner || "un partenaire")} — écart ${p.value.toFixed(2)} s</title>
+      </circle>
+    `;
+  }).join("");
+
+  const labels = points.map((p, i) => `
+    <text x="${p.x}" y="${height - 32}" text-anchor="middle"
+      font-size="12" fill="#596579">${i + 1}</text>
+  `).join("");
+
+  const lines = [0, 0.5, 1].map(f => {
+    const y = top + chartHeight * f;
+    const val = max * (1 - f);
+    return `
+      <line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}"
+        stroke="#dce2e9" stroke-width="1"/>
+      <text x="${left - 8}" y="${y + 4}" text-anchor="end"
+        font-size="12" fill="#596579">${val.toFixed(2)}</text>
+    `;
+  }).join("");
+
+  $("individualChart").innerHTML = `
+    <p class="small">Écart absolu en secondes, dans l'ordre chronologique. Les numéros correspondent aux relais du tableau ci-dessous (du plus ancien au plus récent).</p>
+    <svg viewBox="0 0 ${width} ${height}" role="img"
+      aria-label="Évolution des écarts des relais de l'élève">
+      ${lines}
+      <polyline points="${polyline}" fill="none" stroke="#174b8a"
+        stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      ${circles}
+      ${labels}
+      <text x="${width / 2}" y="${height - 8}" text-anchor="middle"
+        font-size="12" fill="#596579">Relais successifs</text>
+    </svg>
+  `;
+}
+
+$("individualSelect").onchange = renderIndividual;
 $("progressSelect").onchange = renderProgress;
 
 checkSession();
