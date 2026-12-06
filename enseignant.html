@@ -7,19 +7,100 @@
   <title>Course de relais - Espace enseignant</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: Arial, sans-serif; background:#f3f5f8; margin:0; padding:18px; color:#172033; }
-    main { max-width:850px; margin:auto; }
-    section { background:white; padding:18px; margin:14px 0; border-radius:12px; }
-    h1 { color:#174b8a; }
-    h2 { font-size:19px; }
-    input, select, button { box-sizing:border-box; width:100%; padding:12px; margin:6px 0; border:1px solid #ccd3dd; border-radius:8px; font-size:16px; }
-    button { background:#174b8a; color:white; border:0; font-weight:bold; cursor:pointer; }
-    button.secondary { background:#596579; }
-    .student { border-top:1px solid #ddd; padding:12px 0; }
-    .times { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-    .small { color:#596579; font-size:13px; }
-    #message { padding:10px; white-space:pre-wrap; }
-    .hidden { display:none; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f5f8;
+      margin: 0;
+      padding: 18px;
+      color: #172033;
+    }
+    main { max-width: 950px; margin: auto; }
+    section {
+      background: white;
+      padding: 18px;
+      margin: 14px 0;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px #00000008;
+    }
+    h1 { color: #174b8a; }
+    h2 { font-size: 19px; }
+    input, select, button {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 12px;
+      margin: 6px 0;
+      border: 1px solid #ccd3dd;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    button {
+      background: #174b8a;
+      color: white;
+      border: 0;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button.secondary { background: #596579; }
+    .student {
+      border-top: 1px solid #ddd;
+      padding: 12px 0;
+    }
+    .times {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .small { color: #596579; font-size: 13px; }
+    #message { padding: 10px; white-space: pre-wrap; }
+    .hidden { display: none; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .stat {
+      background: #edf3fa;
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+    .stat strong {
+      display: block;
+      font-size: 23px;
+      color: #174b8a;
+      margin-bottom: 5px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      min-width: 490px;
+    }
+    th, td {
+      padding: 10px 8px;
+      text-align: left;
+      border-bottom: 1px solid #e1e5eb;
+    }
+    th { background: #edf3fa; }
+    .good { color: #16834b; font-weight: bold; }
+    .chart {
+      width: 100%;
+      overflow: hidden;
+    }
+    .chart svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .empty {
+      color: #596579;
+      padding: 12px 0;
+    }
+    @media (max-width: 550px) {
+      .stats { grid-template-columns: 1fr; }
+      .times { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -66,8 +147,25 @@
     </section>
 
     <section id="resultsArea" class="hidden">
+      <h2>📊 Bilan de la classe</h2>
+      <div id="classStats" class="stats"></div>
+
+      <h2>🏆 Classement des binômes</h2>
+      <p class="small">
+        Classement selon l'écart absolu moyen au temps cible.
+        Plus la valeur est proche de zéro, meilleur est le résultat.
+      </p>
+      <div id="ranking"></div>
+
+      <h2>📈 Progression d'un binôme</h2>
+      <select id="progressSelect">
+        <option value="">Choisir un binôme</option>
+      </select>
+      <div id="progressChart" class="chart"></div>
+
       <h2>Plots de passage enregistrés</h2>
       <div id="plots"></div>
+
       <h2>Historique des relais</h2>
       <div id="results"></div>
     </section>
@@ -85,6 +183,8 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentUser = null;
 let currentClass = null;
 let students = [];
+let currentPairs = [];
+let currentRelays = [];
 
 const $ = id => document.getElementById(id);
 const message = text => $("message").textContent = text;
@@ -93,6 +193,20 @@ function safe(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({
     "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   })[c]);
+}
+
+function seconds(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toFixed(2) + " s" : "—";
+}
+
+function absoluteGap(value) {
+  return Math.abs(Number(value));
+}
+
+function signedGap(value) {
+  const n = Number(value);
+  return (n > 0 ? "+" : "") + n.toFixed(2) + " s";
 }
 
 async function checkSession() {
@@ -158,7 +272,9 @@ async function loadClasses() {
 
   $("classSelect").innerHTML =
     '<option value="">Choisir une classe</option>' +
-    data.map(c => `<option value="${c.id}">${safe(c.nom)} — ${safe(c.annee_scolaire || "")}</option>`).join("");
+    data.map(c =>
+      `<option value="${c.id}">${safe(c.nom)} — ${safe(c.annee_scolaire || "")}</option>`
+    ).join("");
 }
 
 $("createClassButton").onclick = async () => {
@@ -298,39 +414,285 @@ async function loadResults() {
     return;
   }
 
-  const names = Object.fromEntries(students.map(s => [s.id, s.prenom]));
-
-  $("plots").innerHTML = (pairs || []).map(p => `
-    <p><strong>${safe(names[p.donneur_id] || "Élève")} → ${safe(names[p.receveur_id] || "Élève")}</strong> :
-    ${safe(p.plot_passage || "Aucun plot enregistré")}</p>
-  `).join("") || "<p>Aucun plot enregistré.</p>";
-
   const { data: relays, error: relayError } = await db
     .from("relais")
     .select("id, binome_id, temps_cible, temps_realise, ecart, created_at")
     .eq("classe_id", currentClass)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: true });
 
   if (relayError) {
     message("Erreur résultats : " + relayError.message);
     return;
   }
 
-  const pairNames = Object.fromEntries((pairs || []).map(p => [
-    p.id,
-    (names[p.donneur_id] || "Élève") + " → " + (names[p.receveur_id] || "Élève")
-  ]));
+  currentPairs = pairs || [];
+  currentRelays = relays || [];
 
-  $("results").innerHTML = (relays || []).map(r => `
-    <p>
-      <strong>${safe(pairNames[r.binome_id] || "Binôme")}</strong><br>
-      Cible : ${safe(r.temps_cible)} s |
-      Réalisé : ${safe(r.temps_realise)} s |
-      Écart : ${safe(r.ecart)} s<br>
-      <span class="small">${safe(new Date(r.created_at).toLocaleString("fr-FR"))}</span>
-    </p><hr>
-  `).join("") || "<p>Aucun relais enregistré.</p>";
+  renderPlots();
+  renderStatistics();
+  renderRanking();
+  renderProgressChoices();
+  renderHistory();
 }
+
+function getPairNames() {
+  const names = Object.fromEntries(students.map(s => [s.id, s.prenom]));
+  return Object.fromEntries(currentPairs.map(p => [
+    p.id,
+    (names[p.donneur_id] || "Élève") + " → " +
+    (names[p.receveur_id] || "Élève")
+  ]));
+}
+
+function renderPlots() {
+  const names = getPairNames();
+
+  $("plots").innerHTML = currentPairs.map(p => `
+    <p><strong>${safe(names[p.id] || "Binôme")}</strong> :
+    ${safe(p.plot_passage || "Aucun plot enregistré")}</p>
+  `).join("") || '<p class="empty">Aucun plot enregistré.</p>';
+}
+
+function renderStatistics() {
+  const count = currentRelays.length;
+
+  if (!count) {
+    $("classStats").innerHTML = `
+      <div class="stat"><strong>0</strong>Relais enregistrés</div>
+      <div class="stat"><strong>—</strong>Meilleur écart</div>
+      <div class="stat"><strong>—</strong>Écart absolu moyen</div>
+    `;
+    return;
+  }
+
+  const gaps = currentRelays.map(r => absoluteGap(r.ecart));
+  const best = Math.min(...gaps);
+  const average = gaps.reduce((a, b) => a + b, 0) / count;
+
+  $("classStats").innerHTML = `
+    <div class="stat">
+      <strong>${count}</strong>
+      Relais enregistrés
+    </div>
+    <div class="stat">
+      <strong>${best.toFixed(2)} s</strong>
+      Meilleur écart
+    </div>
+    <div class="stat">
+      <strong>${average.toFixed(2)} s</strong>
+      Écart absolu moyen
+    </div>
+  `;
+}
+
+function renderRanking() {
+  const names = getPairNames();
+  const grouped = {};
+
+  currentRelays.forEach(r => {
+    if (!grouped[r.binome_id]) grouped[r.binome_id] = [];
+    grouped[r.binome_id].push(r);
+  });
+
+  const ranking = Object.entries(grouped).map(([id, relays]) => {
+    const gaps = relays.map(r => absoluteGap(r.ecart));
+    const average = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    const best = Math.min(...gaps);
+
+    return {
+      id,
+      name: names[id] || "Binôme",
+      count: relays.length,
+      average,
+      best
+    };
+  }).sort((a, b) => a.average - b.average);
+
+  if (!ranking.length) {
+    $("ranking").innerHTML =
+      '<p class="empty">Le classement apparaîtra dès le premier relais.</p>';
+    return;
+  }
+
+  $("ranking").innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Rang</th>
+            <th>Binôme</th>
+            <th>Relais</th>
+            <th>Meilleur écart</th>
+            <th>Écart moyen</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${ranking.map((p, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td><strong>${safe(p.name)}</strong></td>
+              <td>${p.count}</td>
+              <td>${p.best.toFixed(2)} s</td>
+              <td class="${i === 0 ? "good" : ""}">
+                ${p.average.toFixed(2)} s
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderProgressChoices() {
+  const names = getPairNames();
+  const previous = $("progressSelect").value;
+
+  const pairsWithResults = currentPairs.filter(p =>
+    currentRelays.some(r => r.binome_id === p.id)
+  );
+
+  $("progressSelect").innerHTML =
+    '<option value="">Choisir un binôme</option>' +
+    pairsWithResults.map(p =>
+      `<option value="${p.id}">${safe(names[p.id])}</option>`
+    ).join("");
+
+  if (pairsWithResults.some(p => p.id === previous)) {
+    $("progressSelect").value = previous;
+    renderProgress();
+  } else {
+    $("progressChart").innerHTML =
+      '<p class="empty">Choisis un binôme pour afficher sa progression.</p>';
+  }
+}
+
+function renderProgress() {
+  const id = $("progressSelect").value;
+
+  if (!id) {
+    $("progressChart").innerHTML =
+      '<p class="empty">Choisis un binôme pour afficher sa progression.</p>';
+    return;
+  }
+
+  const data = currentRelays
+    .filter(r => r.binome_id === id)
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+  if (!data.length) {
+    $("progressChart").innerHTML =
+      '<p class="empty">Aucun relais enregistré pour ce binôme.</p>';
+    return;
+  }
+
+  const values = data.map(r => absoluteGap(r.ecart));
+  const max = Math.max(...values, 0.05);
+  const width = 700;
+  const height = 250;
+  const left = 55;
+  const right = 25;
+  const top = 25;
+  const bottom = 45;
+  const chartWidth = width - left - right;
+  const chartHeight = height - top - bottom;
+
+  const points = values.map((v, i) => {
+    const x = data.length === 1
+      ? left + chartWidth / 2
+      : left + i * chartWidth / (data.length - 1);
+    const y = top + chartHeight - (v / max) * chartHeight;
+    return { x, y, value: v };
+  });
+
+  const polyline = points.map(p => `${p.x},${p.y}`).join(" ");
+
+  const circles = points.map((p, i) => `
+    <circle cx="${p.x}" cy="${p.y}" r="5" fill="#174b8a">
+      <title>Passage ${i + 1} : ${p.value.toFixed(2)} s</title>
+    </circle>
+  `).join("");
+
+  const labels = points.map((p, i) => `
+    <text x="${p.x}" y="${height - 12}"
+      text-anchor="middle" font-size="12" fill="#596579">
+      ${i + 1}
+    </text>
+  `).join("");
+
+  const lines = [0, 0.5, 1].map(f => {
+    const y = top + chartHeight * f;
+    const val = max * (1 - f);
+    return `
+      <line x1="${left}" y1="${y}" x2="${width - right}"
+        y2="${y}" stroke="#dce2e9" stroke-width="1"/>
+      <text x="${left - 8}" y="${y + 4}"
+        text-anchor="end" font-size="12" fill="#596579">
+        ${val.toFixed(2)}
+      </text>
+    `;
+  }).join("");
+
+  $("progressChart").innerHTML = `
+    <p class="small">
+      Écart absolu en secondes. Plus la courbe descend vers zéro,
+      plus le binôme se rapproche de son temps cible.
+    </p>
+    <svg viewBox="0 0 ${width} ${height}" role="img"
+      aria-label="Graphique de progression des écarts">
+      ${lines}
+      <polyline points="${polyline}" fill="none"
+        stroke="#174b8a" stroke-width="3"
+        stroke-linecap="round" stroke-linejoin="round"/>
+      ${circles}
+      ${labels}
+    </svg>
+    <p class="small">Passages successifs, du plus ancien au plus récent.</p>
+  `;
+}
+
+function renderHistory() {
+  const names = getPairNames();
+
+  const ordered = [...currentRelays].sort(
+    (a, b) => new Date(b.created_at) - new Date(a.created_at)
+  );
+
+  if (!ordered.length) {
+    $("results").innerHTML =
+      '<p class="empty">Aucun relais enregistré.</p>';
+    return;
+  }
+
+  $("results").innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Binôme</th>
+            <th>Cible</th>
+            <th>Réalisé</th>
+            <th>Écart</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${ordered.map(r => `
+            <tr>
+              <td>${safe(new Date(r.created_at).toLocaleString("fr-FR"))}</td>
+              <td>${safe(names[r.binome_id] || "Binôme")}</td>
+              <td>${seconds(r.temps_cible)}</td>
+              <td>${seconds(r.temps_realise)}</td>
+              <td>${signedGap(Number(r.ecart))}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+$("progressSelect").onchange = renderProgress;
 
 checkSession();
 </script>
