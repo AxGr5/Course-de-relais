@@ -1,0 +1,523 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Course de relais</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      margin: 0;
+      padding: 20px;
+      color: #172033;
+    }
+    main { max-width: 650px; margin: auto; }
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 14px;
+      margin: 16px 0;
+      box-shadow: 0 2px 8px #00000012;
+    }
+    h1 { color: #176b48; }
+    label {
+      display: block;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+    input, select, button {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 13px;
+      margin-top: 7px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 16px;
+    }
+    button {
+      background: #176b48;
+      color: white;
+      border: 0;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { background: #94a3b8; }
+    .resultat {
+      background: #e8f5ed;
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 15px;
+    }
+    #message { white-space: pre-wrap; }
+
+    .bilan-relais {
+      padding: 20px;
+      border-radius: 12px;
+      margin-top: 18px;
+      text-align: center;
+      color: #172033;
+    }
+    .bilan-relais h3 { margin-top: 0; font-size: 23px; }
+    .bilan-relais p { font-size: 17px; margin: 8px 0; }
+
+    .bilan-rouge { background: #fecaca; border: 2px solid #dc2626; }
+    .bilan-jaune { background: #fef08a; border: 2px solid #eab308; }
+    .bilan-vert { background: #bbf7d0; border: 2px solid #16a34a; }
+    .bilan-vert-fonce {
+      background: #166534;
+      border: 2px solid #14532d;
+      color: white;
+    }
+
+    .historique-ligne {
+      border-left: 6px solid #94a3b8;
+      background: #f8fafc;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 8px;
+    }
+    .historique-ligne.rouge { border-left-color: #dc2626; background: #fef2f2; }
+    .historique-ligne.jaune { border-left-color: #eab308; background: #fefce8; }
+    .historique-ligne.vert { border-left-color: #16a34a; background: #f0fdf4; }
+    .historique-ligne.vert-fonce { border-left-color: #14532d; background: #dcfce7; }
+    .historique-ligne p { margin: 5px 0; }
+    .petit { color: #64748b; font-size: 13px; }
+    #graphiqueHistorique {
+      width: 100%;
+      margin-top: 12px;
+      background: #f8fafc;
+      border-radius: 10px;
+    }
+    .legende { font-size: 13px; color: #475569; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🏃 Course de relais</h1>
+  <p>Prépare ton binôme et enregistre ton relais !</p>
+
+  <section class="card">
+    <h2>1. Rejoindre la classe</h2>
+    <label for="code">Code de la classe</label>
+    <input id="code" placeholder="Exemple : 6E4-2027">
+    <button id="charger">Charger les élèves</button>
+    <p id="message" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
+    <h2>2. Composer le binôme</h2>
+    <label for="donneur">Donneur du témoin</label>
+    <select id="donneur" disabled>
+      <option value="">Choisir un élève</option>
+    </select>
+
+    <label for="receveur">Receveur du témoin</label>
+    <select id="receveur" disabled>
+      <option value="">Choisir un élève</option>
+    </select>
+
+    <button id="calculer" disabled>Calculer le temps cible</button>
+    <div id="cible" class="resultat" hidden></div>
+  </section>
+
+  <section class="card">
+    <h2>3. Enregistrer le plot</h2>
+    <label for="plot">Repère du plot de passage</label>
+    <input id="plot" placeholder="Exemple : plot bleu, ligne 3">
+    <button id="enregistrerPlot" disabled>Enregistrer le plot</button>
+  </section>
+
+  <section class="card">
+    <h2>4. Résultat du relais</h2>
+    <label for="temps">Temps réalisé en secondes</label>
+    <input id="temps" type="number" min="0.01" step="0.01" placeholder="Exemple : 8.45">
+    <button id="enregistrerTemps" disabled>Enregistrer mon temps</button>
+    <div id="bilanRelais" class="bilan-relais" hidden aria-live="polite"></div>
+  </section>
+
+  <section class="card" id="sectionHistorique">
+    <h2>5. Mon historique pour ce binôme</h2>
+    <p class="petit">Les résultats du binôme sélectionné apparaîtront ici.</p>
+    <div id="resumeHistorique"></div>
+    <svg id="graphiqueHistorique" viewBox="0 0 320 150" hidden
+         role="img" aria-label="Graphique de l'évolution des écarts"></svg>
+    <p id="legendeGraphique" class="legende" hidden>
+      Évolution de l'écart par rapport au temps cible. Plus l'écart est proche de zéro ou positif, mieux c'est.
+    </p>
+    <div id="listeHistorique"></div>
+  </section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://vgrcdpakureoklaoruki.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_N1Hxi_IgXkjqRV0hsRjvQw_z2jrElgi";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+let eleves = [];
+let binomeId = null;
+let tempsCible = null;
+let codeClasse = "";
+
+const $ = id => document.getElementById(id);
+
+function message(texte) {
+  $("message").textContent = texte;
+}
+
+async function appelerFonction(params) {
+  const { data, error } = await supabaseClient.functions.invoke(
+    "relais-eleves",
+    { body: { params } }
+  );
+  if (error) throw error;
+  if (data?.erreur) throw new Error(data.erreur);
+  return data.resultat;
+}
+
+async function chargerEleves() {
+  try {
+    message("Connexion en cours…");
+
+    const { data: sessionData } =
+      await supabaseClient.auth.getSession();
+
+    if (!sessionData.session) {
+      const { error } =
+        await supabaseClient.auth.signInAnonymously();
+      if (error) throw error;
+    }
+
+    codeClasse = $("code").value.trim();
+    if (!codeClasse) throw new Error("Saisis le code de la classe.");
+
+    const resultat = await appelerFonction({
+      p_code: codeClasse,
+      p_action: "liste_eleves"
+    });
+
+    eleves = Array.isArray(resultat) ? resultat :
+      (resultat?.eleves || []);
+
+    if (!eleves.length) {
+      throw new Error("Aucun élève trouvé pour ce code.");
+    }
+
+    remplirListe("donneur");
+    remplirListe("receveur");
+
+    $("donneur").disabled = false;
+    $("receveur").disabled = false;
+    $("calculer").disabled = false;
+
+    message(eleves.length + " élèves chargés !");
+  } catch (e) {
+    message("Erreur : " + e.message);
+  }
+}
+
+function remplirListe(id) {
+  const select = $(id);
+  select.innerHTML = '<option value="">Choisir un élève</option>';
+
+  eleves.forEach(e => {
+    const option = document.createElement("option");
+    option.value = e.id;
+    option.textContent = e.prenom;
+    select.appendChild(option);
+  });
+}
+
+async function calculerCible() {
+  try {
+    const donneur = $("donneur").value;
+    const receveur = $("receveur").value;
+
+    if (!donneur || !receveur) {
+      throw new Error("Choisis les deux élèves.");
+    }
+    if (donneur === receveur) {
+      throw new Error("Un élève ne peut pas être son propre binôme.");
+    }
+
+    const resultat = await appelerFonction({
+      p_code: codeClasse,
+      p_action: "voir_binome",
+      p_donneur_id: donneur,
+      p_receveur_id: receveur
+    });
+
+    const donneurData = eleves.find(e => e.id === donneur);
+    const receveurData = eleves.find(e => e.id === receveur);
+
+    const tempsArrete = Number(
+      donneurData?.temps_arrete ?? resultat?.temps_arrete
+    );
+    const tempsLance = Number(
+      receveurData?.temps_lance ?? resultat?.temps_lance
+    );
+
+    if (!(tempsArrete > 0) || !(tempsLance > 0)) {
+      throw new Error("Les temps de référence des deux élèves doivent être renseignés par l'enseignant.");
+    }
+
+    binomeId = resultat?.binome_id || resultat?.id || null;
+    tempsCible = tempsArrete + tempsLance;
+
+    $("cible").hidden = false;
+    $("cible").textContent =
+      "Temps cible : " + tempsCible.toFixed(2) + " secondes";
+
+    $("bilanRelais").hidden = true;
+    $("enregistrerPlot").disabled = false;
+    $("enregistrerTemps").disabled = false;
+
+    await chargerHistorique();
+
+    message("Temps cible calculé !");
+  } catch (e) {
+    message("Erreur : " + e.message);
+  }
+}
+
+async function enregistrerPlot() {
+  try {
+    const plot = $("plot").value.trim();
+    if (!plot) throw new Error("Indique le repère du plot.");
+
+    await appelerFonction({
+      p_code: codeClasse,
+      p_action: "enregistrer_plot",
+      p_donneur_id: $("donneur").value,
+      p_receveur_id: $("receveur").value,
+      p_binome_id: binomeId,
+      p_plot: plot
+    });
+
+    message("Plot enregistré !");
+  } catch (e) {
+    message("Erreur : " + e.message);
+  }
+}
+
+function classeEcart(ecart) {
+  if (ecart < -1) return "rouge";
+  if (ecart < 0) return "jaune";
+  if (ecart >= 0.5) return "vert-fonce";
+  return "vert";
+}
+
+function afficherBilan(tempsRealise) {
+  const ecart = Number((tempsCible - tempsRealise).toFixed(2));
+  const bilan = $("bilanRelais");
+
+  let classe;
+  let titre;
+  let detail;
+
+  if (ecart < -1) {
+    classe = "bilan-rouge";
+    titre = "🔴 Encore un effort !";
+    detail = "Retard de " + Math.abs(ecart).toFixed(2) + " seconde(s) sur la cible.";
+  } else if (ecart < 0) {
+    classe = "bilan-jaune";
+    titre = "🟡 Vous êtes proches !";
+    detail = "Retard de " + Math.abs(ecart).toFixed(2) + " seconde(s) sur la cible.";
+  } else if (ecart >= 0.5) {
+    classe = "bilan-vert-fonce";
+    titre = "🟢 Excellent relais !";
+    detail = "Cible améliorée de " + ecart.toFixed(2) + " seconde(s) !";
+  } else {
+    classe = "bilan-vert";
+    titre = "🟢 Bravo !";
+    if (ecart === 0) {
+      detail = "Vous avez exactement égalé votre performance cible !";
+    } else {
+      detail = "Cible améliorée de " + ecart.toFixed(2) + " seconde(s) !";
+    }
+  }
+
+  bilan.className = "bilan-relais " + classe;
+  bilan.innerHTML = `
+    <h3>${titre}</h3>
+    <p>Temps cible : ${tempsCible.toFixed(2)} s</p>
+    <p>Temps réalisé : ${tempsRealise.toFixed(2)} s</p>
+    <p><strong>${detail}</strong></p>
+  `;
+  bilan.hidden = false;
+}
+
+async function enregistrerTemps() {
+  try {
+    const temps = Number($("temps").value);
+    if (!(temps > 0)) throw new Error("Saisis un temps valide.");
+    if (!(tempsCible > 0)) throw new Error("Calcule d'abord le temps cible.");
+    if (!binomeId) throw new Error("Enregistre d'abord le plot de ce binôme.");
+
+    $("enregistrerTemps").disabled = true;
+
+    await appelerFonction({
+      p_code: codeClasse,
+      p_action: "enregistrer_relais",
+      p_donneur_id: $("donneur").value,
+      p_receveur_id: $("receveur").value,
+      p_binome_id: binomeId,
+      p_temps_realise: temps
+    });
+
+    afficherBilan(temps);
+    $("temps").value = "";
+    await chargerHistorique();
+    message("Temps enregistré avec succès !");
+  } catch (e) {
+    message("Erreur : " + e.message);
+  } finally {
+    $("enregistrerTemps").disabled = false;
+  }
+}
+
+function formaterEcart(ecart) {
+  if (ecart > 0) return "+" + ecart.toFixed(2) + " s d'avance";
+  if (ecart < 0) return Math.abs(ecart).toFixed(2) + " s de retard";
+  return "0,00 s : objectif égalé";
+}
+
+function formaterDate(date) {
+  return new Date(date).toLocaleString("fr-FR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+async function chargerHistorique() {
+  const donneur = $("donneur").value;
+  const receveur = $("receveur").value;
+
+  $("resumeHistorique").textContent = "Chargement de l'historique…";
+  $("listeHistorique").innerHTML = "";
+  $("graphiqueHistorique").hidden = true;
+  $("legendeGraphique").hidden = true;
+
+  try {
+    const historique = await appelerFonction({
+      p_code: codeClasse,
+      p_action: "historique_binome",
+      p_donneur_id: donneur,
+      p_receveur_id: receveur
+    });
+
+    afficherHistorique(Array.isArray(historique) ? historique : []);
+  } catch (e) {
+    $("resumeHistorique").textContent =
+      "Impossible de charger l'historique : " + e.message;
+  }
+}
+
+function afficherHistorique(historique) {
+  const resume = $("resumeHistorique");
+  const liste = $("listeHistorique");
+  const graphique = $("graphiqueHistorique");
+
+  liste.innerHTML = "";
+  graphique.innerHTML = "";
+
+  if (!historique.length) {
+    resume.textContent = "Aucun relais enregistré pour ce binôme pour le moment.";
+    graphique.hidden = true;
+    $("legendeGraphique").hidden = true;
+    return;
+  }
+
+  resume.textContent =
+    historique.length + " relais enregistré(s) pour ce binôme.";
+
+  // Les résultats sont affichés du plus récent au plus ancien.
+  [...historique].reverse().forEach(r => {
+    const ecart = Number(r.ecart);
+    const classe = classeEcart(ecart);
+
+    const ligne = document.createElement("div");
+    ligne.className = "historique-ligne " + classe;
+
+    const date = document.createElement("p");
+    date.textContent = "📅 " + formaterDate(r.date);
+
+    const cible = document.createElement("p");
+    cible.textContent = "Temps cible : " + Number(r.temps_cible).toFixed(2) + " s";
+
+    const realise = document.createElement("p");
+    realise.textContent = "Temps réalisé : " + Number(r.temps_realise).toFixed(2) + " s";
+
+    const difference = document.createElement("p");
+    difference.innerHTML = "<strong>" + formaterEcart(ecart) + "</strong>";
+
+    ligne.append(date, cible, realise, difference);
+    liste.appendChild(ligne);
+  });
+
+  dessinerGraphique(historique);
+}
+
+function dessinerGraphique(historique) {
+  const svg = $("graphiqueHistorique");
+  const legende = $("legendeGraphique");
+
+  if (historique.length < 2) {
+    svg.hidden = true;
+    legende.hidden = true;
+    return;
+  }
+
+  const valeurs = historique.map(r => Number(r.ecart));
+  const minimum = Math.min(0, ...valeurs);
+  const maximum = Math.max(0, ...valeurs);
+  const amplitude = Math.max(maximum - minimum, 0.2);
+
+  const gauche = 25;
+  const droite = 305;
+  const haut = 15;
+  const bas = 120;
+
+  const points = valeurs.map((v, i) => {
+    const x = gauche + (i / (valeurs.length - 1)) * (droite - gauche);
+    const y = bas - ((v - minimum) / amplitude) * (bas - haut);
+    return { x, y, valeur: v };
+  });
+
+  const zeroY = bas - ((0 - minimum) / amplitude) * (bas - haut);
+  const lignePoints = points.map(p => `${p.x},${p.y}`).join(" ");
+
+  svg.innerHTML = `
+    <line x1="${gauche}" y1="${zeroY}" x2="${droite}" y2="${zeroY}"
+      stroke="#64748b" stroke-dasharray="4 4" stroke-width="1"/>
+    <polyline points="${lignePoints}" fill="none"
+      stroke="#176b48" stroke-width="3"
+      stroke-linecap="round" stroke-linejoin="round"/>
+    ${points.map(p => `
+      <circle cx="${p.x}" cy="${p.y}" r="4" fill="#176b48"/>
+    `).join("")}
+    <text x="${gauche}" y="142" font-size="10" fill="#475569">Ancien</text>
+    <text x="${droite}" y="142" font-size="10" text-anchor="end" fill="#475569">Récent</text>
+    <text x="${gauche}" y="10" font-size="10" fill="#475569">Écart en secondes</text>
+  `;
+
+  svg.hidden = false;
+  legende.hidden = false;
+}
+
+$("charger").addEventListener("click", chargerEleves);
+$("calculer").addEventListener("click", calculerCible);
+$("enregistrerPlot").addEventListener("click", enregistrerPlot);
+$("enregistrerTemps").addEventListener("click", enregistrerTemps);
+</script>
+</body>
+</html>
