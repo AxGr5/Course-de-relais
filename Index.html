@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#173b62">
+  <title>Course de relais</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      color: #17324d;
+    }
+    header {
+      background: #173b62;
+      color: white;
+      padding: 28px 18px;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 8px; font-size: 30px; }
+    header p { margin: 0; }
+    main {
+      width: min(700px, 92%);
+      margin: 28px auto;
+    }
+    section {
+      background: white;
+      padding: 22px;
+      margin-bottom: 18px;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px #00000012;
+    }
+    h2 { margin-top: 0; }
+    label {
+      display: block;
+      margin: 14px 0 6px;
+      font-weight: bold;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 13px;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    input, select {
+      border: 1px solid #bdcbd8;
+      background: white;
+    }
+    button {
+      border: 0;
+      background: #1769aa;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 16px;
+    }
+    button:active { opacity: .8; }
+    .note {
+      color: #52677b;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: #60758a;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🏃 Course de relais</h1>
+    <p>Préparez-vous, transmettez, accélérez !</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Bienvenue</h2>
+      <p>Cette application permet de préparer et de suivre les courses de relais 2 × 30 mètres.</p>
+      <p class="note">Chaque classe disposera de ses propres élèves, performances et résultats.</p>
+    </section>
+
+    <section>
+      <h2>Accès à la classe</h2>
+      <label for="code">Code de la classe</label>
+      <input id="code" type="text" placeholder="Exemple : 6E4-2027">
+
+      <label for="prenom">Choisis ton prénom</label>
+      <select id="prenom">
+        <option value="">La liste sera chargée prochainement</option>
+      </select>
+
+      <button type="button" disabled>Accéder à mon espace</button>
+      <p class="note">La connexion à la base de données sera ajoutée à l'étape suivante.</p>
+    </section>
+
+    <section>
+      <h2>Espace enseignant</h2>
+      <p>La gestion des classes, des élèves et des performances sera disponible ici.</p>
+    </section>
+  </main>
+
+  <footer>Course de relais · EPS</footer>
+</body>
+</html>
