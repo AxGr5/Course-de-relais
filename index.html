@@ -4,130 +4,280 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#173b62">
   <title>Course de relais</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    * { box-sizing: border-box; }
     body {
-      margin: 0;
       font-family: Arial, sans-serif;
       background: #f1f5f9;
-      color: #17324d;
+      margin: 0;
+      padding: 20px;
+      color: #172033;
     }
-    header {
-      background: #173b62;
-      color: white;
-      padding: 28px 18px;
-      text-align: center;
-    }
-    header h1 { margin: 0 0 8px; font-size: 30px; }
-    header p { margin: 0; }
     main {
-      width: min(700px, 92%);
-      margin: 28px auto;
+      max-width: 650px;
+      margin: auto;
     }
-    section {
+    .card {
       background: white;
-      padding: 22px;
-      margin-bottom: 18px;
+      padding: 20px;
       border-radius: 14px;
+      margin: 16px 0;
       box-shadow: 0 2px 8px #00000012;
     }
-    h2 { margin-top: 0; }
+    h1 { color: #176b48; }
     label {
       display: block;
-      margin: 14px 0 6px;
+      margin-top: 15px;
       font-weight: bold;
     }
     input, select, button {
+      box-sizing: border-box;
       width: 100%;
       padding: 13px;
+      margin-top: 7px;
       border-radius: 8px;
+      border: 1px solid #cbd5e1;
       font-size: 16px;
     }
-    input, select {
-      border: 1px solid #bdcbd8;
-      background: white;
-    }
     button {
-      border: 0;
-      background: #1769aa;
+      background: #176b48;
       color: white;
+      border: 0;
       font-weight: bold;
       cursor: pointer;
-      margin-top: 16px;
     }
-    button:active { opacity: .8; }
-    .note {
-      color: #52677b;
-      font-size: 14px;
-      line-height: 1.5;
+    button:disabled {
+      background: #94a3b8;
     }
-    footer {
-      text-align: center;
-      padding: 20px;
-      color: #60758a;
-      font-size: 13px;
+    .resultat {
+      background: #e8f5ed;
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 15px;
     }
+    #message { white-space: pre-wrap; }
   </style>
 </head>
 <body>
-  <header>
-    <h1>🏃 Course de relais</h1>
-    <p>Préparez-vous, transmettez, accélérez !</p>
-  </header>
+<main>
+  <h1>🏃 Course de relais</h1>
+  <p>Prépare ton binôme et enregistre ton relais !</p>
 
-  <main>
-    <section>
-      <h2>Bienvenue</h2>
-      <p>Cette application permet de préparer et de suivre les courses de relais 2 × 30 mètres.</p>
-      <p class="note">Chaque classe disposera de ses propres élèves, performances et résultats.</p>
-    </section>
+  <section class="card">
+    <h2>1. Rejoindre la classe</h2>
+    <label for="code">Code de la classe</label>
+    <input id="code" placeholder="Exemple : 6E4-2027">
+    <button id="charger">Charger les élèves</button>
+    <p id="message" aria-live="polite"></p>
+  </section>
 
-    <section>
-      <h2>Accès à la classe</h2>
-      <label for="code">Code de la classe</label>
-      <input id="code" type="text" placeholder="Exemple : 6E4-2027">
+  <section class="card">
+    <h2>2. Composer le binôme</h2>
 
-      <label for="prenom">Choisis ton prénom</label>
-      <select id="prenom">
-        <option value="">La liste sera chargée prochainement</option>
-      </select>
+    <label for="donneur">Donneur du témoin</label>
+    <select id="donneur" disabled>
+      <option value="">Choisir un élève</option>
+    </select>
 
-      <button type="button" disabled>Accéder à mon espace</button>
-      <p class="note">La connexion à la base de données sera ajoutée à l'étape suivante.</p>
-    </section>
+    <label for="receveur">Receveur du témoin</label>
+    <select id="receveur" disabled>
+      <option value="">Choisir un élève</option>
+    </select>
 
-    <section>
-      <h2>Espace enseignant</h2>
-      <p>La gestion des classes, des élèves et des performances sera disponible ici.</p>
-    </section>
-  </main>
+    <button id="calculer" disabled>Calculer le temps cible</button>
+    <div id="cible" class="resultat" hidden></div>
+  </section>
 
-  <footer>Course de relais · EPS</footer>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script>
-  const SUPABASE_URL = "https://vgrcdpakureoklaoruki.supabase.co";
-  const SUPABASE_ANON_KEY = "sb_publishable_N1Hxi_IgXkjqRV0hsRjvQw_z2jrElgi";
+  <section class="card">
+    <h2>3. Enregistrer le plot</h2>
+    <label for="plot">Repère du plot de passage</label>
+    <input id="plot" placeholder="Exemple : plot bleu, ligne 3">
+    <button id="enregistrerPlot" disabled>Enregistrer le plot</button>
+  </section>
 
-  const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_ANON_KEY
+  <section class="card">
+    <h2>4. Résultat du relais</h2>
+    <label for="temps">Temps réalisé en secondes</label>
+    <input id="temps" type="number" min="0.01" step="0.01" placeholder="Exemple : 8.45">
+    <button id="enregistrerTemps" disabled>Enregistrer mon temps</button>
+  </section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://vgrcdpakureoklaoruki.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_N1Hxi_IgXkjqRV0hsRjvQw_z2jrElgi";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+let eleves = [];
+let binomeId = null;
+let tempsCible = null;
+let codeClasse = "";
+
+const $ = id => document.getElementById(id);
+
+function message(texte) {
+  $("message").textContent = texte;
+}
+
+async function appelerFonction(params) {
+  const { data, error } = await supabaseClient.functions.invoke(
+    "relais-eleves",
+    { body: { params } }
   );
+  if (error) throw error;
+  if (data?.erreur) throw new Error(data.erreur);
+  return data.resultat;
+}
 
-  async function connecterEleve() {
-    const { data, error } = await supabaseClient.auth.signInAnonymously();
+async function chargerEleves() {
+  try {
+    message("Connexion en cours…");
 
-    if (error) {
-      console.error("Erreur de connexion :", error.message);
-      return false;
+    const { data: sessionData } =
+      await supabaseClient.auth.getSession();
+
+    if (!sessionData.session) {
+      const { error } =
+        await supabaseClient.auth.signInAnonymously();
+      if (error) throw error;
     }
 
-    console.log("Connexion Supabase réussie.");
-    return true;
-  }
+    codeClasse = $("code").value.trim();
+    if (!codeClasse) throw new Error("Saisis le code de la classe.");
 
-  connecterEleve();
+    const resultat = await appelerFonction({
+      p_code: codeClasse,
+      p_action: "liste_eleves"
+    });
+
+    eleves = Array.isArray(resultat) ? resultat :
+      (resultat?.eleves || []);
+
+    if (!eleves.length) {
+      throw new Error("Aucun élève trouvé pour ce code.");
+    }
+
+    remplirListe("donneur");
+    remplirListe("receveur");
+
+    $("donneur").disabled = false;
+    $("receveur").disabled = false;
+    $("calculer").disabled = false;
+
+    message(eleves.length + " élèves chargés !");
+  } catch (e) {
+    message("Erreur : " + e.message);
+  }
+}
+
+function remplirListe(id) {
+  const select = $(id);
+  select.innerHTML = '<option value="">Choisir un élève</option>';
+
+  eleves.forEach(e => {
+    const option = document.createElement("option");
+    option.value = e.id;
+    option.textContent = e.prenom;
+    select.appendChild(option);
+  });
+}
+
+async function calculerCible() {
+  try {
+    const donneur = $("donneur").value;
+    const receveur = $("receveur").value;
+
+    if (!donneur || !receveur) {
+      throw new Error("Choisis les deux élèves.");
+    }
+    if (donneur === receveur) {
+      throw new Error("Un élève ne peut pas être son propre binôme.");
+    }
+
+    const resultat = await appelerFonction({
+      p_code: codeClasse,
+      p_action: "voir_binome",
+      p_donneur_id: donneur,
+      p_receveur_id: receveur
+    });
+
+    const donneurData = eleves.find(e => e.id === donneur);
+    const receveurData = eleves.find(e => e.id === receveur);
+
+    const tempsArrete = Number(
+      donneurData?.temps_arrete ?? resultat?.temps_arrete
+    );
+    const tempsLance = Number(
+      receveurData?.temps_lance ?? resultat?.temps_lance
+    );
+
+    if (!(tempsArrete > 0) || !(tempsLance > 0)) {
+      throw new Error("Les temps de référence des deux élèves doivent être renseignés par l'enseignant.");
+    }
+
+    binomeId = resultat?.binome_id || resultat?.id || null;
+    tempsCible = tempsArrete + tempsLance;
+
+    $("cible").hidden = false;
+    $("cible").textContent =
+      "Temps cible : " + tempsCible.toFixed(2) + " secondes";
+    $("enregistrerPlot").disabled = false;
+    $("enregistrerTemps").disabled = false;
+    message("Temps cible calculé !");
+  } catch (e) {
+    message("Erreur : " + e.message);
+  }
+}
+
+async function enregistrerPlot() {
+  try {
+    const plot = $("plot").value.trim();
+    if (!plot) throw new Error("Indique le repère du plot.");
+
+    const resultat = await appelerFonction({
+      p_code: codeClasse,
+      p_action: "enregistrer_plot",
+      p_donneur_id: $("donneur").value,
+      p_receveur_id: $("receveur").value,
+      p_binome_id: binomeId,
+      p_plot: plot
+    });
+
+    message("Plot enregistré !");
+  } catch (e) {
+    message("Erreur : " + e.message);
+  }
+}
+
+async function enregistrerTemps() {
+  try {
+    const temps = Number($("temps").value);
+    if (!(temps > 0)) throw new Error("Saisis un temps valide.");
+
+    await appelerFonction({
+      p_code: codeClasse,
+      p_action: "enregistrer_relais",
+      p_donneur_id: $("donneur").value,
+      p_receveur_id: $("receveur").value,
+      p_binome_id: binomeId,
+      p_temps: temps
+    });
+
+    message("Temps enregistré !");
+  } catch (e) {
+    message("Erreur : " + e.message);
+  }
+}
+
+$("charger").addEventListener("click", chargerEleves);
+$("calculer").addEventListener("click", calculerCible);
+$("enregistrerPlot").addEventListener("click", enregistrerPlot);
+$("enregistrerTemps").addEventListener("click", enregistrerTemps);
 </script>
 </body>
 </html>
