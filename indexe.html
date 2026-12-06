@@ -1,0 +1,66 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#176b48">
+  <title>Course de relais</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      color: #172033;
+      margin: 0;
+      padding: 25px 18px;
+    }
+    main {
+      max-width: 550px;
+      margin: 40px auto;
+      text-align: center;
+    }
+    h1 { color: #176b48; font-size: 30px; }
+    .carte {
+      background: white;
+      padding: 25px;
+      margin: 22px 0;
+      border-radius: 16px;
+      box-shadow: 0 2px 8px #00000012;
+    }
+    .icone { font-size: 45px; }
+    a {
+      display: block;
+      padding: 17px;
+      margin-top: 15px;
+      border-radius: 10px;
+      color: white;
+      text-decoration: none;
+      font-size: 19px;
+      font-weight: bold;
+    }
+    .eleve { background: #176b48; }
+    .enseignant { background: #2563a8; }
+    p { line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🏃 Course de relais</h1>
+    <p>Bienvenue ! Choisis ton espace.</p>
+
+    <section class="carte">
+      <div class="icone">🏃</div>
+      <h2>Espace élève</h2>
+      <p>Compose ton binôme, calcule ton temps cible et enregistre ton relais.</p>
+      <a class="eleve" href="eleve.html">Accéder à l'espace élève</a>
+    </section>
+
+    <section class="carte">
+      <div class="icone">🎓</div>
+      <h2>Espace enseignant</h2>
+      <p>Gère les classes, les élèves, les binômes et les résultats.</p>
+      <a class="enseignant" href="enseignant.html">Accéder à l'espace enseignant</a>
+    </section>
+  </main>
+</body>
+</html>
