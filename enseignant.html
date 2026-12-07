@@ -32,31 +32,17 @@
     .chart svg { width: 100%; height: auto; display: block; }
     .empty { color: #596579; padding: 12px 0; }
     .profile-intro { background: #edf3fa; border-radius: 10px; padding: 12px; margin: 10px 0; }
-
-    .delete-relay {
+    .delete-relay, .delete-plot {
       width: auto;
       padding: 8px 12px;
-      margin: 0;
+      margin: 4px;
       background: #dc2626;
       font-size: 13px;
     }
-    .delete-relay:disabled {
+    .delete-relay:disabled, .delete-plot:disabled {
       opacity: 0.6;
       cursor: wait;
     }
-
-    .delete-plot {
-      width: auto;
-      padding: 8px 12px;
-      margin: 4px 0 4px 8px;
-      background: #dc2626;
-      font-size: 13px;
-    }
-    .delete-plot:disabled {
-      opacity: 0.6;
-      cursor: wait;
-    }
-
     @media (max-width: 550px) {
       .stats { grid-template-columns: 1fr; }
       .times { grid-template-columns: 1fr; }
@@ -150,6 +136,7 @@ let currentClass = null;
 let students = [];
 let currentPairs = [];
 let currentRelays = [];
+let classLoadVersion = 0;
 
 const $ = id => document.getElementById(id);
 const message = text => $("message").textContent = text;
@@ -174,9 +161,16 @@ function signedGap(value) {
   return (n > 0 ? "+" : "") + n.toFixed(2) + " s";
 }
 
+function isCurrentLoad(classId, version) {
+  return classId === currentClass && version === classLoadVersion;
+}
+
+/* CONNEXION */
+
 async function checkSession() {
   const { data } = await db.auth.getSession();
   const user = data.session?.user;
+
   if (user && user.email && !user.is_anonymous) {
     currentUser = user;
     await showDashboard();
@@ -192,6 +186,7 @@ async function showDashboard() {
 
 $("loginButton").onclick = async () => {
   message("Connexion en cours…");
+
   const { data, error } = await db.auth.signInWithPassword({
     email: $("email").value.trim(),
     password: $("password").value
@@ -214,13 +209,21 @@ $("loginButton").onclick = async () => {
 };
 
 $("logoutButton").onclick = async () => {
+  ++classLoadVersion;
   await db.auth.signOut();
+
   currentUser = null;
   currentClass = null;
+  students = [];
+  currentPairs = [];
+  currentRelays = [];
+
   $("dashboard").classList.add("hidden");
   $("login").classList.remove("hidden");
   message("Déconnexion effectuée.");
 };
+
+/* CLASSES */
 
 async function loadClasses() {
   const { data, error } = await db
@@ -236,8 +239,8 @@ async function loadClasses() {
 
   $("classSelect").innerHTML =
     '<option value="">Choisir une classe</option>' +
-    data.map(c =>
-      `<option value="${c.id}">${safe(c.nom)} — ${safe(c.annee_scolaire || "")}</option>`
+    (data || []).map(c =>
+      `<option value="${safe(c.id)}">${safe(c.nom)} — ${safe(c.annee_scolaire || "")}</option>`
     ).join("");
 }
 
@@ -269,52 +272,88 @@ $("createClassButton").onclick = async () => {
   await loadClasses();
 };
 
+/* CHANGEMENT DE CLASSE */
+
 $("classSelect").onchange = async () => {
-  currentClass = $("classSelect").value || null;
+  const selectedClass = $("classSelect").value || null;
+  const version = ++classLoadVersion;
+
+  currentClass = selectedClass;
+
+  // Efface les données affichées de la classe précédente.
+  students = [];
+  currentPairs = [];
+  currentRelays = [];
+
+  $("students").innerHTML = "";
+  $("plots").innerHTML = "";
+  $("results").innerHTML = "";
+  $("ranking").innerHTML = "";
+  $("classStats").innerHTML = "";
+  $("progressSelect").innerHTML = '<option value="">Choisir un binôme</option>';
+  $("progressChart").innerHTML = "";
+  $("individualSelect").innerHTML = '<option value="">Choisir un élève</option>';
+  $("individualStats").innerHTML = "";
+  $("individualChart").innerHTML = "";
+  $("individualHistory").innerHTML = "";
+
   $("classArea").classList.toggle("hidden", !currentClass);
   $("individualArea").classList.toggle("hidden", !currentClass);
   $("resultsArea").classList.toggle("hidden", !currentClass);
 
-  if (currentClass) {
-    await loadStudents();
-    await loadResults();
-    renderIndividualChoices();
-  } else {
-    students = [];
-    currentPairs = [];
-    currentRelays = [];
+  if (!currentClass) {
+    message("");
+    return;
   }
+
+  message("Chargement de la classe…");
+
+  const loadedStudents = await loadStudents(currentClass, version);
+  if (!loadedStudents || !isCurrentLoad(currentClass, version)) return;
+
+  const loadedResults = await loadResults(currentClass, version);
+  if (!loadedResults || !isCurrentLoad(currentClass, version)) return;
+
+  renderIndividualChoices();
+  message("");
 };
 
-async function loadStudents() {
+/* ÉLÈVES */
+
+async function loadStudents(classId, version) {
   const { data, error } = await db
     .from("eleves")
     .select("id, prenom, temps_arrete, temps_lance")
-    .eq("classe_id", currentClass)
+    .eq("classe_id", classId)
     .order("prenom");
+
+  if (!isCurrentLoad(classId, version)) return false;
 
   if (error) {
     message("Erreur élèves : " + error.message);
-    return;
+    return false;
   }
 
   students = data || [];
   renderStudents();
+  return true;
 }
 
 function renderStudents() {
-  $("students").innerHTML = students.map((s, i) => `
+  $("students").innerHTML = students.map(s => `
     <div class="student">
       <strong>${safe(s.prenom)}</strong>
       <div class="times">
         <label>Départ arrêté (s)
           <input type="number" step="0.01" min="0"
-            data-index="${i}" data-field="temps_arrete"
+            data-student-id="${safe(s.id)}"
+            data-field="temps_arrete"
             value="${s.temps_arrete ?? ""}">
         </label>
         <label>Départ lancé (s)
           <input type="number" step="0.01" min="0"
-            data-index="${i}" data-field="temps_lance"
+            data-student-id="${safe(s.id)}"
+            data-field="temps_lance"
             value="${s.temps_lance ?? ""}">
         </label>
       </div>
@@ -323,17 +362,21 @@ function renderStudents() {
 }
 
 $("addStudentButton").onclick = async () => {
+  const classId = currentClass;
+  const version = classLoadVersion;
   const prenom = $("studentName").value.trim();
 
-  if (!prenom || !currentClass) {
+  if (!prenom || !classId) {
     message("Indique le prénom de l'élève.");
     return;
   }
 
   const { error } = await db.from("eleves").insert({
-    classe_id: currentClass,
+    classe_id: classId,
     prenom
   });
+
+  if (!isCurrentLoad(classId, version)) return;
 
   if (error) {
     message("Ajout impossible : " + error.message);
@@ -342,15 +385,30 @@ $("addStudentButton").onclick = async () => {
 
   $("studentName").value = "";
   message("Élève ajouté.");
-  await loadStudents();
-  renderIndividualChoices();
+
+  await loadStudents(classId, version);
+
+  if (isCurrentLoad(classId, version)) {
+    renderIndividualChoices();
+  }
 };
 
+/* ENREGISTREMENT DES TEMPS */
+
 $("saveAllButton").onclick = async () => {
-  const inputs = $("students").querySelectorAll("input[data-index]");
+  const classId = currentClass;
+  const version = classLoadVersion;
+
+  if (!classId) {
+    message("Choisis d'abord une classe.");
+    return;
+  }
+
+  const inputs = $("students").querySelectorAll("input[data-student-id]");
+  const changes = [];
 
   for (const input of inputs) {
-    const student = students[Number(input.dataset.index)];
+    const studentId = input.dataset.studentId;
     const field = input.dataset.field;
     const raw = input.value.trim();
     const value = raw === "" ? null : Number(raw);
@@ -360,42 +418,70 @@ $("saveAllButton").onclick = async () => {
       return;
     }
 
-    const { error } = await db.from("eleves")
-      .update({ [field]: value })
-      .eq("id", student.id)
-      .eq("classe_id", currentClass);
-
-    if (error) {
-      message("Erreur d'enregistrement : " + error.message);
+    if (!students.some(s => s.id === studentId)) {
+      message("Un élève n'a pas pu être identifié. Recharge la classe.");
       return;
     }
+
+    changes.push({ studentId, field, value });
   }
 
-  message("Temps enregistrés.");
-  await loadStudents();
-  renderIndividualChoices();
+  $("saveAllButton").disabled = true;
+  message("Enregistrement des temps…");
+
+  try {
+    for (const change of changes) {
+      const { error } = await db
+        .from("eleves")
+        .update({ [change.field]: change.value })
+        .eq("id", change.studentId)
+        .eq("classe_id", classId);
+
+      if (error) {
+        message("Erreur d'enregistrement : " + error.message);
+        return;
+      }
+    }
+
+    if (!isCurrentLoad(classId, version)) return;
+
+    message("Temps enregistrés.");
+    await loadStudents(classId, version);
+
+    if (isCurrentLoad(classId, version)) {
+      renderIndividualChoices();
+    }
+  } finally {
+    $("saveAllButton").disabled = false;
+  }
 };
 
-async function loadResults() {
+/* RÉSULTATS ET BINÔMES */
+
+async function loadResults(classId = currentClass, version = classLoadVersion) {
   const { data: pairs, error: pairError } = await db
     .from("binomes")
     .select("id, donneur_id, receveur_id, plot_passage")
-    .eq("classe_id", currentClass);
+    .eq("classe_id", classId);
+
+  if (!isCurrentLoad(classId, version)) return false;
 
   if (pairError) {
     message("Erreur binômes : " + pairError.message);
-    return;
+    return false;
   }
 
   const { data: relays, error: relayError } = await db
     .from("relais")
     .select("id, binome_id, temps_cible, temps_realise, ecart, created_at")
-    .eq("classe_id", currentClass)
+    .eq("classe_id", classId)
     .order("created_at", { ascending: true });
+
+  if (!isCurrentLoad(classId, version)) return false;
 
   if (relayError) {
     message("Erreur résultats : " + relayError.message);
-    return;
+    return false;
   }
 
   currentPairs = pairs || [];
@@ -407,6 +493,8 @@ async function loadResults() {
   renderProgressChoices();
   renderHistory();
   renderIndividualChoices();
+
+  return true;
 }
 
 function getPairNames() {
@@ -419,7 +507,8 @@ function getPairNames() {
   ]));
 }
 
-/* AFFICHAGE DES PLOTS AVEC BOUTON SUPPRIMER */
+/* PLOTS AVEC SUPPRESSION */
+
 function renderPlots() {
   const names = getPairNames();
 
@@ -430,24 +519,21 @@ function renderPlots() {
       ${p.plot_passage ? `
         <button class="delete-plot"
           data-pair-id="${safe(p.id)}"
-          type="button">
-          Supprimer
-        </button>
+          type="button">Supprimer</button>
       ` : ""}
     </p>
   `).join("") || '<p class="empty">Aucun binôme enregistré.</p>';
 }
 
-/* SUPPRESSION D'UN PLOT */
-$("plots").addEventListener("click", async (event) => {
+$("plots").addEventListener("click", async event => {
   const button = event.target.closest(".delete-plot");
   if (!button) return;
 
+  const classId = currentClass;
+  const version = classLoadVersion;
   const pairId = button.dataset.pairId;
 
-  if (!confirm("Veux-tu vraiment supprimer le plot de ce binôme ?")) {
-    return;
-  }
+  if (!confirm("Veux-tu vraiment supprimer le plot de ce binôme ?")) return;
 
   button.disabled = true;
   button.textContent = "Suppression…";
@@ -456,7 +542,9 @@ $("plots").addEventListener("click", async (event) => {
     .from("binomes")
     .update({ plot_passage: null })
     .eq("id", pairId)
-    .eq("classe_id", currentClass);
+    .eq("classe_id", classId);
+
+  if (!isCurrentLoad(classId, version)) return;
 
   if (error) {
     message("Suppression impossible : " + error.message);
@@ -466,8 +554,10 @@ $("plots").addEventListener("click", async (event) => {
   }
 
   message("Plot supprimé.");
-  await loadResults();
+  await loadResults(classId, version);
 });
+
+/* STATISTIQUES */
 
 function renderStatistics() {
   const count = currentRelays.length;
@@ -491,6 +581,8 @@ function renderStatistics() {
     <div class="stat"><strong>${average.toFixed(2)} s</strong>Écart absolu moyen</div>
   `;
 }
+
+/* CLASSEMENT */
 
 function renderRanking() {
   const names = getPairNames();
@@ -546,6 +638,8 @@ function renderRanking() {
   `;
 }
 
+/* PROGRESSION D'UN BINÔME */
+
 function renderProgressChoices() {
   const names = getPairNames();
   const previous = $("progressSelect").value;
@@ -557,7 +651,7 @@ function renderProgressChoices() {
   $("progressSelect").innerHTML =
     '<option value="">Choisir un binôme</option>' +
     pairsWithResults.map(p =>
-      `<option value="${p.id}">${safe(names[p.id])}</option>`
+      `<option value="${safe(p.id)}">${safe(names[p.id])}</option>`
     ).join("");
 
   if (pairsWithResults.some(p => p.id === previous)) {
@@ -639,7 +733,8 @@ function renderProgress() {
   `;
 }
 
-/* HISTORIQUE DES RELAIS AVEC SUPPRESSION */
+/* HISTORIQUE DES RELAIS */
+
 function renderHistory() {
   const names = getPairNames();
 
@@ -658,12 +753,8 @@ function renderHistory() {
       <table>
         <thead>
           <tr>
-            <th>Date</th>
-            <th>Binôme</th>
-            <th>Cible</th>
-            <th>Réalisé</th>
-            <th>Écart</th>
-            <th>Action</th>
+            <th>Date</th><th>Binôme</th><th>Cible</th>
+            <th>Réalisé</th><th>Écart</th><th>Action</th>
           </tr>
         </thead>
         <tbody>
@@ -677,9 +768,7 @@ function renderHistory() {
               <td>
                 <button class="delete-relay"
                   data-relay-id="${safe(r.id)}"
-                  type="button">
-                  Supprimer
-                </button>
+                  type="button">Supprimer</button>
               </td>
             </tr>
           `).join("")}
@@ -689,16 +778,15 @@ function renderHistory() {
   `;
 }
 
-/* SUPPRESSION D'UN SEUL RELAIS */
-$("results").addEventListener("click", async (event) => {
+$("results").addEventListener("click", async event => {
   const button = event.target.closest(".delete-relay");
   if (!button) return;
 
+  const classId = currentClass;
+  const version = classLoadVersion;
   const relayId = button.dataset.relayId;
 
-  if (!confirm("Veux-tu vraiment supprimer définitivement ce relais ?")) {
-    return;
-  }
+  if (!confirm("Veux-tu vraiment supprimer définitivement ce relais ?")) return;
 
   button.disabled = true;
   button.textContent = "Suppression…";
@@ -707,7 +795,9 @@ $("results").addEventListener("click", async (event) => {
     .from("relais")
     .delete()
     .eq("id", relayId)
-    .eq("classe_id", currentClass);
+    .eq("classe_id", classId);
+
+  if (!isCurrentLoad(classId, version)) return;
 
   if (error) {
     message("Suppression impossible : " + error.message);
@@ -717,10 +807,11 @@ $("results").addEventListener("click", async (event) => {
   }
 
   message("Relais supprimé. Les statistiques sont actualisées.");
-  await loadResults();
+  await loadResults(classId, version);
 });
 
-/* SUIVI INDIVIDUEL DES ELEVES */
+/* SUIVI INDIVIDUEL */
+
 function renderIndividualChoices() {
   const select = $("individualSelect");
   const previous = select.value;
@@ -728,7 +819,7 @@ function renderIndividualChoices() {
   select.innerHTML =
     '<option value="">Choisir un élève</option>' +
     students.map(s =>
-      `<option value="${s.id}">${safe(s.prenom)}</option>`
+      `<option value="${safe(s.id)}">${safe(s.prenom)}</option>`
     ).join("");
 
   if (students.some(s => s.id === previous)) {
